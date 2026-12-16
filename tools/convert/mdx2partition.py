@@ -524,6 +524,14 @@ def main():
     with open(os.path.join(out, 'NOTICE.md'), 'w', encoding='utf-8', newline='\n') as fh:
         fh.write('\n'.join(notice))
 
+    # deploy templates (_headers / index.html), copied from repo templates/ if present
+    tmpl_dir = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'templates'))
+    import shutil
+    for tf in ('_headers', 'index.html', '404.html'):
+        src = os.path.join(tmpl_dir, tf)
+        if os.path.exists(src):
+            shutil.copyfile(src, os.path.join(out, tf))
+
     # ------------------------------------------------------------------
     # manifest.json  (FORMAT §2)
     # ------------------------------------------------------------------

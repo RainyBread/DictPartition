@@ -1,3 +1,6 @@
+# dictPartition Cloudflare Pages _headers 模板（v1.0.3，语法经 wrangler pages dev 实测）
+# 注意：每个规则块只允许一个路径；重叠规则会把 Cache-Control 逗号拼接（勿用 /* 通配叠加）。
+
 /manifest.json
   Cache-Control: public, max-age=60, must-revalidate
   Access-Control-Allow-Origin: *
@@ -18,6 +21,16 @@
   Cache-Control: public, max-age=31536000, immutable
   Access-Control-Allow-Origin: *
 
-/NOTICE.md /style.css
+/NOTICE.md
   Cache-Control: public, max-age=3600
   Access-Control-Allow-Origin: *
+
+/style.css
+  Cache-Control: public, max-age=3600
+  Access-Control-Allow-Origin: *
+
+/index.html
+  Cache-Control: public, max-age=0, must-revalidate
+
+/404.html
+  Cache-Control: public, max-age=0, must-revalidate

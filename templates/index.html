@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<title>dictPartition 词典</title>
+<style>body{font-family:system-ui,sans-serif;max-width:40rem;margin:3rem auto;padding:0 1rem}
+code{background:#f4f4f4;padding:.1em .3em}a{color:#0a58ca}</style>
+</head>
+<body>
+<h1>dictPartition 静态分片词典</h1>
+<p>此目录是机器可读的词典分片，不是网页应用。协议见项目的 FORMAT.md 规范。</p>
+<ul>
+  <li><code>GET manifest.json</code> — 元数据与分片路由（第一请求）</li>
+  <li><code>GET query-guide.json</code> — 查询实现指南</li>
+  <li><a href="NOTICE.md">NOTICE.md</a> — 授权与署名（下载查看）</li>
+  <li><a href="style.css">style.css</a> — 词典样式表</li>
+</ul>
+<p>查词入口由使用方实现，参见 query-guide <code>steps</code>；词条内跳转使用哈希锚点
+<code>#/e/&lt;id&gt;</code>，不会向本站发起路径请求。</p>
+</body>
+</html>
