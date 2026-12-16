@@ -542,7 +542,14 @@ def main():
     hdr = md.header
     try:
         title = hdr.get(b'Title', b'').decode('utf-8', 'replace')
-        revision = hdr.get(b'Description', b'').decode('utf-8', 'replace')
+        desc = hdr.get(b'Description', b'').decode('utf-8', 'replace')
+        m = re.search(r'revision[:\s]+([0-9A-Za-z][0-9A-Za-z._-]{2,80})', desc)
+        if m:
+            revision = m.group(1)
+        elif desc.strip():
+            revision = 'sha1-' + hashlib.sha1(desc.encode('utf-8')).hexdigest()[:16]
+        else:
+            revision = 'sha1-' + hashlib.sha1(title.encode('utf-8')).hexdigest()[:16]
     except Exception:
         pass
     qlang, tlang = (args.lang.split('-', 1) + [''])[:2]
