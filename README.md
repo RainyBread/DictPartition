@@ -18,6 +18,9 @@ dictPartition/
   templates/{_headers,index.html,404.html}  # Pages 部署配套（转换器自动复制进产物）
   examples/dictQuery.mjs        # 查询参考实现（Node 零依赖，可跑通三模式+跳转）
   docs/QUERY-GUIDE.md           # 查询指南实现说明与样例
+  docs/ONE-CLICK-DEPLOY.md      # 一键部署到自己的 Cloudflare Pages（生成独立站点仓库）
+  tools/make_deploy_repo.py     # 部署仓库生成器（viewer 作 index.html，含 Actions 工作流）
+  templates/viewer.html         # 单文件查词 viewer（按 query-guide 实现，部署即能用）
   VALIDATION.md                 # 样例词典转换校验报告
   DEPLOYMENT.md                 # Cloudflare Pages 部署指南（限制/步骤/缓存/回滚/验收）
 ```

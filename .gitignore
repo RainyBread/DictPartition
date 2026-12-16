@@ -2,3 +2,4 @@
 /sources/**/*.mdd
 /dist/
 /.wrangler/
+/deploy/

@@ -1,0 +1,540 @@
+<!doctype html>
+<!--
+  dictPartition 静态分片词典 · 通用查询查看器 (viewer.html)
+  用法：将本文件复制为部署目录根的 index.html（站点根 == 词典根，manifest.json 同级）。
+  子目录多词典布局：index.html?d=<dict-id>/ 亦可用（相对站点根的词典目录前缀）。
+  实现契约：FORMAT.md §2/§3/§6/§9 + docs/QUERY-GUIDE.md（七步闭环、?r=<revision> 缓存串扰、
+  分片缺失硬报错）。核心查询逻辑在下方 dict-logic 脚本内的 LOGIC 标记块之间，
+  零 DOM 依赖，可被测试 harness 直接抽取为 .mjs 复用（同 examples/dictQuery.mjs）。
+-->
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>词典查询</title>
+<style>
+:root{
+  --fg:#1c2128; --mut:#5b6472; --bd:#d9dee5; --bg:#f5f6f8; --card:#fff;
+  --acc:#0b62d0; --acc-bg:#e8f1fc; --mark:#ffe9a8; --err:#b42318; --err-bg:#fdecea;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{
+  font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",
+    "Microsoft YaHei","PingFang SC","Hiragino Sans","Noto Sans CJK SC",sans-serif;
+  color:var(--fg); background:var(--bg); font-size:15px; line-height:1.55;
+}
+a{color:var(--acc)}
+header#hdr{
+  display:flex; align-items:center; justify-content:space-between; gap:.75rem; flex-wrap:wrap;
+  padding:.55rem 1rem; background:var(--card); border-bottom:1px solid var(--bd);
+  position:sticky; top:0; z-index:5;
+}
+#brand{display:flex; align-items:center; gap:.55rem; min-width:0}
+#dict-title{font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.badge{
+  flex:none; font-size:.72rem; padding:.1rem .5rem; border-radius:999px;
+  background:var(--acc-bg); color:var(--acc); border:1px solid #c5dbf5;
+}
+#hdr nav a{font-size:.85rem; text-decoration:none}
+#hdr nav a:hover{text-decoration:underline}
+#err{
+  margin:.6rem 1rem 0; padding:.5rem .8rem; border-radius:6px;
+  background:var(--err-bg); color:var(--err); border:1px solid #f3c1bd; font-size:.9rem;
+  white-space:pre-wrap; word-break:break-all;
+}
+#err[hidden]{display:none}
+main{
+  display:grid; grid-template-columns:minmax(300px,400px) 1fr; gap:1rem;
+  max-width:1200px; margin:0 auto; padding:1rem; align-items:start;
+}
+@media (max-width:860px){ main{grid-template-columns:1fr} }
+.card{background:var(--card); border:1px solid var(--bd); border-radius:10px}
+#left{position:sticky; top:3.4rem; padding:.8rem}
+@media (max-width:860px){ #left{position:static} }
+#search-row{display:flex; gap:.5rem}
+#q{
+  flex:1; min-width:0; padding:.5rem .7rem; font-size:1.05rem;
+  border:1px solid var(--bd); border-radius:8px; background:#fff; color:var(--fg);
+}
+#q:focus{outline:2px solid var(--acc); outline-offset:-1px}
+#go{padding:.5rem .9rem; border:1px solid var(--acc); border-radius:8px; background:var(--acc); color:#fff; cursor:pointer}
+#modes{display:flex; gap:.4rem; margin:.6rem 0 .3rem}
+#modes button{
+  flex:1; padding:.3rem 0; font-size:.88rem; cursor:pointer;
+  border:1px solid var(--bd); border-radius:7px; background:#f2f4f7; color:var(--mut);
+}
+#modes button.on{background:var(--acc-bg); border-color:var(--acc); color:var(--acc); font-weight:600}
+#cand-meta{font-size:.8rem; color:var(--mut); margin:.3rem .1rem}
+#cands{list-style:none; margin:.2rem 0 0; padding:0; max-height:56vh; overflow:auto; border-top:1px solid var(--bd)}
+#cands li{
+  padding:.4rem .45rem; border-bottom:1px solid #edf0f3; cursor:pointer;
+  display:flex; flex-direction:column; gap:.1rem; outline:none;
+}
+#cands li:hover,#cands li.active,#cands li:focus{background:var(--acc-bg)}
+#cands .k{font-size:1.02rem}
+#cands .sub{font-size:.78rem; color:var(--mut)}
+#cands .kind{flex:none; font-size:.68rem; color:var(--mut); border:1px solid var(--bd); border-radius:4px; padding:0 .3rem; margin-left:.4rem; vertical-align:.1em}
+#cands mark,.pane .hd mark{background:var(--mark); color:inherit; padding:0 .05em; border-radius:2px}
+.hint{font-size:.75rem; color:var(--mut); margin:.6rem .1rem 0}
+#right{min-width:0}
+#empty-hint{color:var(--mut); font-size:.9rem; padding:1.2rem; text-align:center}
+.pane{margin-bottom:1rem; overflow:hidden}
+.pane .hd{
+  display:flex; align-items:center; gap:.5rem; padding:.4rem .6rem;
+  background:#f2f4f7; border-bottom:1px solid var(--bd); font-size:.92rem;
+}
+.pane .hd .t{flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-weight:600}
+.pane .hd .id{flex:none; font-size:.72rem; color:var(--mut); font-family:ui-monospace,Consolas,monospace}
+.pane .hd .x{
+  flex:none; width:1.5rem; height:1.5rem; border:0; border-radius:6px; background:transparent;
+  color:var(--mut); font-size:1rem; cursor:pointer; line-height:1;
+}
+.pane .hd .x:hover{background:#e2e6eb; color:var(--err)}
+.pane iframe{display:block; width:100%; border:0; min-height:8rem; background:#fff}
+</style>
+</head>
+<body>
+<header id="hdr">
+  <div id="brand">
+    <span id="dict-title">词典加载中…</span>
+    <span id="lang-badge" class="badge" hidden></span>
+    <span id="lic-badge" class="badge" hidden></span>
+  </div>
+  <nav><a id="notice-link" href="NOTICE.md" target="_blank" rel="noopener">授权与署名</a></nav>
+</header>
+<div id="err" role="alert" hidden></div>
+<main>
+  <section id="left" class="card">
+    <div id="search-row">
+      <input id="q" type="search" placeholder="输入查询词…" autocomplete="off" spellcheck="false">
+      <button id="go" type="button">查询</button>
+    </div>
+    <div id="modes" role="group" aria-label="匹配模式">
+      <button type="button" data-mode="exact">完全</button>
+      <button type="button" data-mode="prefix">前方</button>
+      <button type="button" data-mode="suffix">后方</button>
+    </div>
+    <div id="cand-meta"></div>
+    <ul id="cands" tabindex="-1"></ul>
+    <p class="hint">Enter 查询 · ↑/↓ 选择候选 · 候选中 Enter 或 Ctrl+Enter 查看 · 1/2/3 切换 完全/前方/后方（输入框内 Ctrl+1/2/3）</p>
+  </section>
+  <section id="right">
+    <div id="panes"></div>
+    <div id="empty-hint">查询后点击候选词条，正文将自上而下叠放在这里（最新在前）。</div>
+  </section>
+</main>
+
+<script id="dict-logic" type="module">
+/*__LOGIC_START__*/
+// ─── dictPartition v1.0 查询核心（与 examples/dictQuery.mjs 逐段对齐，零 DOM 依赖）───
+// 比较序约定（FORMAT.md §2 sortOrder / QUERY-GUIDE §2）：分片按 utf-16 code-unit 升序，
+// JS 原生 `<` 字符串比较即一致，禁止另行实现排序键。
+// 未知 kind/字段必须忽略并继续（FORMAT.md §10 前向兼容）。
+
+const revStr = s => [...s].reverse().join('');
+
+function dedupeRefs(items) {
+  const seen = new Set(), out = [];
+  for (const it of items) { if (!seen.has(it.ref)) { seen.add(it.ref); out.push(it); } }
+  return out;
+}
+
+export class DictQuery {
+  constructor(loadJson) {
+    this.load = loadJson;            // (relPath) => Promise<object>
+    this.cache = new Map();          // rel -> Promise（内存 LRU，QUERY-GUIDE §7 建议 20–50 片）
+    this.maxCache = 42;
+    this.manifest = null;
+    this.cum = [];                   // entryShards count 前缀和（id = 0 基全局序号）
+  }
+
+  async loadJson(rel) {
+    if (!this.cache.has(rel)) {
+      const p = Promise.resolve().then(() => this.load(rel));
+      p.catch(() => this.cache.delete(rel));   // 失败不缓存，允许重试
+      this.cache.set(rel, p);
+      if (this.cache.size > this.maxCache) {
+        const first = this.cache.keys().next().value;
+        if (first !== 'manifest.json') this.cache.delete(first);
+      }
+    }
+    return this.cache.get(rel);
+  }
+
+  async init() {
+    this.manifest = await this.loadJson('manifest.json');
+    const m = this.manifest;
+    if (!m || typeof m !== 'object' || !String(m.format || '').startsWith('dictPartition/1.'))
+      throw new Error('分片缺失或类型异常: manifest.json（非 dictPartition/1.x）');
+    if (!m.routing || !Array.isArray(m.routing.keys))
+      throw new Error('分片缺失或类型异常: manifest.json 缺少 routing.keys');
+    let acc = 0; this.cum = [];
+    for (const s of m.routing.entryShards || []) { acc += s.count | 0; this.cum.push(acc); }
+  }
+
+  // step 1 normalize：按 manifest.normalization 顺序（nfkc 恒在首，其余按声明）
+  normalize(s) {
+    s = String(s).normalize('NFKC');
+    for (const op of this.manifest.normalization || []) {
+      if (op === 'kana-fold')
+        s = s.replace(/[\u30A1-\u30FA]/g, ch => String.fromCharCode(ch.charCodeAt(0) - 0x60));
+      else if (op === 'casefold') s = s.toLowerCase();
+      else if (op === 'strip') s = s.trim();
+      else if (op === 'collapse-space') s = s.replace(/\s+/g, ' ').trim();
+      // 'nfkc' 已处理；未知 op 忽略（前向兼容）
+    }
+    return s;
+  }
+
+  // step 2 route：在 routing.<kind>.first 上二分（upperBound(first <= key) - 1）
+  findShard(kind, key) {
+    const r = (this.manifest.routing && this.manifest.routing[kind]) || [];
+    let lo = 0, hi = r.length;
+    while (lo < hi) { const m = (lo + hi) >> 1; if (r[m].first <= key) lo = m + 1; else hi = m; }
+    return Math.max(lo - 1, 0);
+  }
+
+  // step 3 match：片内二分 + 右扫；exact 等值 / prefix startsWith。
+  // 命中至片尾仍连续则顺序续扫下一片（FORMAT.md §3 规范行为），非命中即停。
+  async scan(kind, key, mode, max) {
+    const out = [];
+    const r = (this.manifest.routing && this.manifest.routing[kind]) || [];
+    if (!r.length) return out;
+    let si = this.findShard(kind, key);
+    while (si < r.length) {
+      const shard = await this.loadJson(r[si].file);
+      const items = Array.isArray(shard.items) ? shard.items : [];
+      let lo = 0, hi = items.length;                       // lowerBound(items[][0] >= key)
+      while (lo < hi) { const m = (lo + hi) >> 1; if (items[m][0] < key) lo = m + 1; else hi = m; }
+      for (let j = lo; j < items.length; j++) {
+        const [k, ref] = items[j];
+        if (mode === 'exact' ? k !== key : !k.startsWith(key)) return out;
+        out.push({ key: k, ref });
+        if (max && out.length >= max) return out;
+      }
+      si++;                                                // 跨片顺序续扫
+    }
+    return out;
+  }
+
+  // entryRef "shardIndex:pos" -> 全局 0 基 id（"e" + 6 位），无需加载正文分片
+  refToId(ref) {
+    const [s, i] = ref.split(':').map(Number);
+    const before = s ? this.cum[s - 1] : 0;
+    return 'e' + String(before + i).padStart(6, '0');
+  }
+
+  // step 4 candidates：去重排序 顺序 exact → readings → prefix，上限 limit（默认 20）。
+  // suffix 走 rev 索引前缀扫描（QUERY-GUIDE §3），不叠 readings。返回带展示键与命中类型，
+  // 不加载词条正文（详情留到 step 5，控制流量，见 QUERY-GUIDE §0）。
+  async candidates(input, mode = 'exact', limit = 20) {
+    const nk = this.normalize(input);
+    if (!nk) return { nk, items: [] };
+    if (mode === 'suffix') {
+      const hits = await this.scan('rev', revStr(nk), 'prefix', limit);
+      return { nk, items: hits.map(it => ({ nk, key: revStr(it.key), ref: it.ref, kind: 'suffix' })) };
+    }
+    const all = [];
+    all.push(...await this.scan('keys', nk, 'exact', limit));          // ① exact（同键多记录全收）
+    if (all.length < limit && this.manifest.features && this.manifest.features.readings)          // ② readings 次级
+      all.push(...await this.scan('readings', nk, 'prefix', limit - all.length));
+    if (mode === 'prefix' && all.length < limit)                       // ③ 前方扩展
+      all.push(...await this.scan('keys', nk, 'prefix', limit - all.length));
+    const items = dedupeRefs(all).slice(0, limit)
+      .map(it => ({ nk, key: it.key, ref: it.ref, kind: it.kind || (it.key === nk ? 'exact' : 'prefix') }));
+    return { nk, items };
+  }
+
+  // step 5 detail：entryRef -> 词条对象（含 id/keys/nk/html）
+  async entry(ref) {
+    const [s, i] = ref.split(':').map(Number);
+    const shard = ((this.manifest.routing || {}).entryShards || [])[s];
+    if (!shard || !shard.file) throw new Error('分片缺失或类型异常: entryShards[' + s + ']');
+    const data = await this.loadJson(shard.file);
+    const e = data && Array.isArray(data.entries) ? data.entries[i] : null;
+    if (!e) throw new Error('分片缺失或类型异常: ' + shard.file + ' #' + i);
+    return e;
+  }
+
+  // jump：#/e/<id> → 对各片 count 前缀和二分反推 entryRef（QUERY-GUIDE §4）
+  async entryById(id) {
+    const n = Number(String(id).replace(/^e/i, '').replace(/^0+(?=\d)/, ''));
+    const total = this.cum.length ? this.cum[this.cum.length - 1] : 0;
+    if (!Number.isInteger(n) || n < 0 || n >= total) return null;      // 未解析 id → 不报错
+    let lo = 0, hi = this.cum.length - 1;
+    while (lo < hi) { const m = (lo + hi) >> 1; if (this.cum[m] <= n) lo = m + 1; else hi = m; }
+    const before = lo ? this.cum[lo - 1] : 0;
+    return this.entry(lo + ':' + (n - before));
+  }
+
+  // 参考实现的完整查询（候选 + 详情，一次返回词条数组）；UI 用 candidates + entryById 分步。
+  async search(input, mode = 'exact', limit = 20) {
+    const { items } = await this.candidates(input, mode, limit);
+    const entries = [];
+    for (const it of items) entries.push(Object.assign({}, await this.entry(it.ref),
+      { ref: it.ref, matchedKey: it.key, matchKind: it.kind }));
+    return entries;
+  }
+}
+
+// 远端加载器：所有请求追加 ?r=<manifest.dict.revision>（URLSearchParams 保留既有查询串），
+// 响应强校验 application/json，否则硬报错「分片缺失或类型异常」，绝不静默降级
+// （QUERY-GUIDE §7；Pages 缺片会 200 回退 404.html/index.html，必须校验 content-type）。
+export function makeFetchLoadJson(base, revRef, fetchImpl) {
+  fetchImpl = fetchImpl || globalThis.fetch;
+  const normBase = base.endsWith('/') ? base : base + '/';
+  return async (rel) => {
+    let url;
+    try { url = new URL(rel, normBase); } catch { throw new Error('分片缺失或类型异常: ' + rel); }
+    if (revRef.revision) url.searchParams.set('r', revRef.revision);   // manifest 首轮加载时尚无 revision
+    let res;
+    try { res = await fetch(url.href, { credentials: 'same-origin' }); }
+    catch { throw new Error('分片缺失或类型异常: ' + rel + '（网络错误）'); }
+    const ct = res.headers.get('content-type') || '';
+    if (!res.ok || !ct.includes('application/json'))
+      throw new Error('分片缺失或类型异常: ' + rel + '（HTTP ' + res.status + '，类型 ' + (ct || '未知') + '）');
+    return res.json();
+  };
+}
+/*__LOGIC_END__*/
+
+// ═══════════════════ 以下为 UI/宿主接线（DOM 侧）═══════════════════
+const $ = s => document.querySelector(s);
+const elErr = $('#err'), elQ = $('#q'), elCands = $('#cands'), elMeta = $('#cand-meta'),
+      elPanes = $('#panes'), elHint = $('#empty-hint');
+
+// —— 基址：站点根 == 词典根；可选 ?d=<dict-id> 支持子目录布局 ——
+const params = new URLSearchParams(location.search);
+const dirBase = new URL('./', location.href).href; // 去掉文件名/查询/锚点
+const dParam = (params.get('d') || '').replace(/^\/+/, '');
+const base = dParam ? new URL(dParam.replace(/\/?$/, '/'), dirBase).href : dirBase;
+
+const revRef = { revision: '' };
+let dq = null, styleCss = null, mode = 'exact', busy = false;
+let cItems = [], active = -1, lastRoutedWord = null;
+const paneMap = new Map(); // id -> {pane, iframe, entry}
+
+function showErr(msg) { elErr.hidden = !msg; elErr.textContent = msg || ''; }
+function esc(s) { return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+// 高亮：前方/完全/读音命中高亮前缀 nk；后方高亮后缀 nk
+function highlight(key, nk, kind) {
+  const k = String(key);
+  if (kind === 'suffix' && k.endsWith(nk) && nk)
+    return esc(k.slice(0, -nk.length)) + '<mark>' + esc(nk) + '</mark>';
+  if (nk && k.startsWith(nk)) return '<mark>' + esc(nk) + '</mark>' + esc(k.slice(nk.length));
+  return esc(k);
+}
+const KIND_LABEL = { exact: '完全', prefix: '前方', suffix: '后方', reading: '读音' };
+
+// —— 启动：manifest → header → style.css（全局一次，缓存文本注入每个沙箱）——
+(async function boot() {
+  try {
+    dq = new DictQuery(makeFetchLoadJson(base, revRef));
+    await dq.init();
+    const dict = dq.manifest.dict || {};
+    revRef.revision = String(dict.revision || '');
+    document.title = (dict.title || '词典') + ' · 查询';
+    $('#dict-title').textContent = dict.title || dict.id || '词典';
+    if (dict.lang) { const b = $('#lang-badge'); b.textContent = dict.lang; b.hidden = false; }
+    if (dict.license) { const b = $('#lic-badge'); b.textContent = dict.license; b.hidden = false; }
+    const notice = (dict.notices && dict.notices[0]) || 'NOTICE.md';
+    const nl = $('#notice-link'); nl.href = new URL(notice, base).href; nl.textContent = notice;
+    try {
+      const u = new URL('style.css', base);
+      if (revRef.revision) u.searchParams.set('r', revRef.revision);
+      const res = await fetch(u.href, { credentials: 'same-origin' });
+      const ct = res.headers.get('content-type') || '';
+      if (!res.ok || !ct.startsWith('text/')) throw new Error('HTTP ' + res.status);
+      styleCss = await res.text();
+    } catch (e) { showErr('样式表 style.css 加载失败（正文将以无样式渲染）：' + e.message); }
+    await routeFromHash();
+    elQ.focus();
+  } catch (e) {
+    showErr('词典初始化失败：' + (e && e.message || e) +
+      '\n请确认本页部署在词典目录根（manifest.json 同级），或以 ?d=<dict-id> 指定子目录。');
+  }
+})();
+
+// —— step 6 render + iframe 桥接：srcdoc = 注入一次 style.css + 词条 html + 内联桥 ——
+const BRIDGE = `<script>
+(function(){
+  var fire=function(){parent.postMessage({type:'resize',h:Math.ceil(document.documentElement.scrollHeight||document.body.scrollHeight||0)},'*');};
+  document.addEventListener('click',function(e){
+    var a=e.target&&e.target.closest?e.target.closest('a[href]'):null; if(!a)return;
+    var h=a.getAttribute('href')||'';
+    if(h.indexOf('#/e/')===0){e.preventDefault();parent.postMessage({type:'entry',id:h.slice(4)},'*');}
+    else if(h.indexOf('#/q/')===0){e.preventDefault();parent.postMessage({type:'query',word:decodeURIComponent(h.slice(4))},'*');}
+    else if(/^https?:/i.test(h)){a.target='_blank';a.rel='noopener';}
+  });
+  window.addEventListener('load',function(){fire();setTimeout(fire,300);});
+})();
+<\/script>`;
+
+function entrySrcdoc(html) {
+  return '<!doctype html><html lang="ja"><head><meta charset="utf-8">' +
+    (styleCss ? '<style>' + styleCss + '</style>' : '') +
+    '</head><body>' + html + BRIDGE + '</body></html>';
+}
+
+window.addEventListener('message', ev => {
+  for (const [id, p] of paneMap) {
+    if (p.iframe.contentWindow !== ev.source) continue;
+    const d = ev.data;
+    if (!d || typeof d !== 'object') return;
+    if (d.type === 'entry') navigate('#/e/' + encodeURIComponent(d.id));
+    else if (d.type === 'query') navigate('#/q/' + encodeURIComponent(d.word));
+    else if (d.type === 'resize') p.iframe.style.height = Math.max(80, Math.min(d.h + 24, 1600)) + 'px';
+    return;
+  }
+});
+
+// —— 词条面板（最新在前，同 id 复用置顶；✕ 关闭）——
+function renderPane(entry) {
+  const id = entry.id || dq.refToId(entry.ref);
+  if (paneMap.has(id)) { const p = paneMap.get(id); elPanes.prepend(p.pane); return p; }
+  elHint.hidden = true;
+  const pane = document.createElement('div'); pane.className = 'card pane';
+  const hd = document.createElement('div'); hd.className = 'hd';
+  const t = document.createElement('span'); t.className = 't';
+  t.innerHTML = (entry.keys || [id]).map(esc).join(' / ');
+  const chip = document.createElement('span'); chip.className = 'id'; chip.textContent = id;
+  const x = document.createElement('button'); x.className = 'x'; x.type = 'button';
+  x.title = '关闭'; x.textContent = '✕';
+  const iframe = document.createElement('iframe');
+  iframe.setAttribute('sandbox', 'allow-scripts'); // 禁 same-origin，正文原样进沙箱（step 6）
+  iframe.srcdoc = entrySrcdoc(entry.html || '');
+  x.addEventListener('click', () => { paneMap.delete(id); pane.remove(); if (!paneMap.size) elHint.hidden = false; });
+  hd.append(t, chip, x); pane.append(hd, iframe); elPanes.prepend(pane);
+  const rec = { pane, iframe, entry };
+  paneMap.set(id, rec);
+  enrichCandRow(id, entry.keys || []);
+  return rec;
+}
+
+// 候选行在词条加载后用全部 raw keys 增补展示（FORMAT §3：norm 键展示、raw 键取自词条）
+function enrichCandRow(id, keys) {
+  document.querySelectorAll('#cands li[data-id="' + CSS.escape(id) + '"] .sub')
+    .forEach(el => { el.textContent = '全部键：' + keys.join('、'); });
+}
+
+async function openEntryById(id, setHash) {
+  if (setHash !== false) navigate('#/e/' + encodeURIComponent(id));
+  if (!/^e\d{6}$/i.test(id)) { showErr('无法解析的词条 id：' + id); return; }
+  if (paneMap.has(id)) { elPanes.prepend(paneMap.get(id).pane); return; }
+  try {
+    const e = await dq.entryById(id);   // step 7 jump：#/e/<id> 直载
+    if (!e) { showErr('词条不存在：' + id); return; }
+    renderPane(e);
+  } catch (err) { showErr(String(err.message || err)); }
+}
+
+// —— 查询主流程（steps 1–4 + 候选渲染）——
+async function runQuery(word, commit) {
+  word = String(word ?? elQ.value);
+  showErr(null);
+  if (!word.trim()) { elCands.innerHTML = ''; elMeta.textContent = ''; cItems = []; return; }
+  if (commit) navigate('#/q/' + encodeURIComponent(word));
+  busy = true; elMeta.textContent = '检索中…';
+  try {
+    const { nk, items } = await dq.candidates(word, mode, 20);
+    let note = '';
+    if (!items.length && mode === 'exact') {           // 完全无命中 → 前方建议兜底
+      const fb = await dq.candidates(word, 'prefix', 20);
+      if (fb.items.length) { items.push(...fb.items); note = '无完全匹配，以下为前方匹配建议'; }
+    }
+    cItems = items; active = -1;
+    elMeta.textContent = note
+      ? note + '（' + items.length + ' 条）'
+      : '「' + nk + '」· ' + (KIND_LABEL[mode] || mode) + ' · ' + items.length + ' 条候选';
+    renderCands(items);
+  } catch (e) { showErr(String(e.message || e)); elCands.innerHTML = ''; elMeta.textContent = ''; }
+  finally { busy = false; }
+}
+
+function renderCands(items) {
+  elCands.innerHTML = '';
+  items.forEach((it, i) => {
+    const li = document.createElement('li');
+    li.tabIndex = 0; li.dataset.i = i; li.dataset.id = dq.refToId(it.ref);
+    li.dataset.ref = it.ref;
+    const id = li.dataset.id;
+    if (paneMap.has(id)) enrichCandRow(id, paneMap.get(id).entry.keys || []);
+    const k = document.createElement('span'); k.className = 'k';
+    k.innerHTML = highlight(it.key, it.nk, it.kind) +
+      '<span class="kind">' + (KIND_LABEL[it.kind] || it.kind) + ' · ' + esc(id) + '</span>';
+    const sub = document.createElement('span'); sub.className = 'sub';
+    const e = paneMap.get(id);
+    sub.textContent = e && e.entry.keys ? '全部键：' + e.entry.keys.join('、') : 'norm 键：' + it.key;
+    li.append(k, sub);
+    li.addEventListener('click', () => openEntryById(id));
+    elCands.append(li);
+  });
+}
+
+function setActive(i) {
+  const lis = [...elCands.children]; if (!lis.length) return;
+  active = Math.max(0, Math.min(i, lis.length - 1));
+  lis.forEach((li, j) => li.classList.toggle('active', j === active));
+  lis[active].scrollIntoView({ block: 'nearest' });
+}
+
+// —— 路由：#/e/<id> 与 #/q/<词> 反映到地址栏（可分享链接）——
+function navigate(hash) {
+  if (location.hash === hash) { routeFromHash(); return; }
+  location.hash = hash; // hashchange → routeFromHash
+}
+async function routeFromHash() {
+  const h = location.hash || '';
+  let m = h.match(/^#\/e\/(.+)$/);
+  if (m) { await openEntryById(decodeURIComponent(m[1]), false); return; }
+  m = h.match(/^#\/q\/(.*)$/);
+  if (m) {
+    const w = decodeURIComponent(m[1]);
+    if (w && w !== lastRoutedWord) { elQ.value = w; lastRoutedWord = w; await runQuery(w, false); }
+    return;
+  }
+}
+window.addEventListener('hashchange', routeFromHash);
+
+// —— 交互接线 ——
+function setMode(m) {
+  mode = m;
+  document.querySelectorAll('#modes button').forEach(b => b.classList.toggle('on', b.dataset.mode === m));
+  if (elQ.value.trim() && !busy) runQuery(elQ.value, false);
+}
+document.querySelectorAll('#modes button').forEach(b => b.addEventListener('click', () => setMode(b.dataset.mode)));
+$('#go').addEventListener('click', () => { lastRoutedWord = elQ.value.trim(); runQuery(elQ.value, true); });
+elQ.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && e.ctrlKey && cItems.length) { e.preventDefault(); openEntryById(elCands.children[0].dataset.id); return; }
+  if (e.key === 'Enter') { e.preventDefault(); lastRoutedWord = elQ.value.trim(); runQuery(elQ.value, true); }
+  else if (e.key === 'ArrowDown') { e.preventDefault(); setActive(cItems.length ? (active < 0 ? 0 : active + 1) : 0); if (cItems.length) elCands.children[active].focus(); }
+  else if (e.key === 'ArrowUp') { e.preventDefault(); setActive(active - 1); if (active >= 0) elCands.children[active].focus(); }
+  if (e.ctrlKey && ['1','2','3'].includes(e.key)) { e.preventDefault(); setMode(['exact','prefix','suffix'][+e.key - 1]); }
+});
+// 前方模式 250ms 防抖实时联想
+let tm = null;
+elQ.addEventListener('input', () => {
+  clearTimeout(tm);
+  if (mode !== 'prefix') return;
+  tm = setTimeout(() => runQuery(elQ.value, false), 250);
+});
+elCands.addEventListener('keydown', e => {
+  const lis = [...elCands.children];
+  const i = lis.indexOf(document.activeElement);
+  if (e.key === 'ArrowDown') { e.preventDefault(); setActive(i + 1); lis[active].focus(); }
+  else if (e.key === 'ArrowUp') { e.preventDefault(); if (i <= 0) elQ.focus(); else { setActive(i - 1); lis[active].focus(); } }
+  else if (e.key === 'Enter' && i >= 0) { e.preventDefault(); openEntryById(lis[i].dataset.id); }
+});
+window.addEventListener('keydown', e => {
+  const tag = (e.target.tagName || '').toLowerCase();
+  if (tag === 'input' || tag === 'textarea') return;         // 输入框内交给上面处理
+  if (e.key === '1' || e.key === '2' || e.key === '3') setMode(['exact','prefix','suffix'][+e.key - 1]);
+  else if (e.key === 'ArrowDown') { e.preventDefault(); setActive(cItems.length ? (active < 0 ? 0 : active + 1) : 0); if (cItems.length) elCands.children[active].focus(); }
+  else if (e.key === 'ArrowUp') { e.preventDefault(); setActive(active - 1); if (active >= 0) elCands.children[active].focus(); }
+  else if (e.key === 'Enter' && active >= 0) openEntryById(elCands.children[active].dataset.id);
+});
+</script>
+</body>
+</html>
