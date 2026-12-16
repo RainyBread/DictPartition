@@ -1,102 +1,89 @@
 # Cloudflare Pages 部署指南（dictPartition 产物）
 
-适用对象：`dist/<dict-id>/` 目录（自包含静态词典，见 FORMAT.md §1）。
-最后核对：2026-12-16，Cloudflare 官方限制见文末来源。
+适用对象：`dist/<dict-id>/`（自包含静态词典，见 FORMAT.md §1）。
+最后核对：2026-12-16，v1.0.3——关键行为经 `wrangler pages dev` 本地仿真实测（见 §7），
+官方限制来源见文末。
 
-## 1. 限制对照（为什么直接可用）
+## 1. 限制对照
 
-| 项目 | Cloudflare Pages 限制 | dictPartition 自设约束 | 样例实测 |
+| 项目 | Cloudflare Pages 限制 | dictPartition 约束 | 样例实测（jitendex-mdx-zh） |
 |---|---|---|---|
-| 单文件大小 | **25 MiB**（超限需改用 R2 + 自定义域） | ≤ 20 MiB | 最大 8.01 MiB |
-| 站点文件数 | 免费版 **20,000**/站；付费版 100,000（需设环境变量 `PAGES_WRANGLER_MAJOR_VERSION=4`） | 单词典 < 10,000 | 394 |
-| 传输压缩 | 静态资源自动 gzip/brotli | 依赖之 | JSON 分片 gzip 后约 **7.7%**（实测抽样），一次查词典型下载 ≈ 0.1–0.8MB |
-| 请求模式 | 纯静态 GET | manifest → 1 键片 → 1 词条片，≤3 请求 | ✓ |
+| 单文件大小 | 25 MiB（更大文件需 R2+自定义域） | ≤ 20 MiB | 最大 8.0 MiB（`entries/e-0006.json`） |
+| 站点文件数 | 免费版 20,000/站；付费 100,000（需环境变量 `PAGES_WRANGLER_MAJOR_VERSION=4`） | 单词典 < 10,000 | 397 |
+| 传输压缩 | 静态资源自动 gzip/brotli | 依赖之 | gzip 后：manifest 10.6KB、索引片 ~140KB、词条片 ~600KB（原始 8.4MB 片） |
 
-> 若单词典逼近 10,000 文件（超大型词典 + 大量音频）：优先增大 entries 分片目标体积；
-> 仍超限则把 `assets/` 音频放 R2 公共桶并以 `manifest.assets.index` 指向绝对 URL
-> （属于格式允许的部署期映射，记入 rewrite-log）。
+一次「加载→搜索→看词条→片内跳转」流量 ≈ 0.75MB（首查询）后续同片仅 10KB 级。
+超限预案只有一条：音频类大资源移 R2 公共桶，`manifest.assets.index` 改指绝对 URL
+（属部署期映射，记 rewrite-log）。
 
-## 2. 部署形态选择
+## 2. 部署形态（二选一，无其他）
 
-- **A. 单词典 = 站点根**（推荐起步）：上传 `dist/jitendex-mdx-zh/`，站点即该词典。
-- **B. 多词典 = 子目录**：上传 `dist/`，每部词典一个目录 `/jitendex-mdx-zh/`…；
-  查询端以 base URL `<site>/<dict-id>/` 加载 `manifest.json`，词典目录内部全是相对路径，
-  任意 base 下均可用（FORMAT.md §6）。
-- 多词典站点注意各目录互相独立，可增量重传（Pages 按内容哈希去重，未变更文件不占额度）。
+- **单词典**：`dist/<dict-id>/` 即站点根。
+- **多词典**：`dist/` 即站点根，每词典一个子目录；查询端 base URL = `<site>/<dict-id>/`。
+  词典目录内全部是相对路径，任意 base 均可用。
 
-## 3. 部署步骤
+## 3. 部署与本地验证
 
 ```bash
 npm i -g wrangler && wrangler login
 
-# 首次创建 + 上传（目录形态 A）
+wrangler pages dev dist/jitendex-mdx-zh        # 本地仿真（解析 _headers、自动压缩），发布前必跑
 wrangler pages deploy dist/jitendex-mdx-zh --project-name=touitsu-dicts
-
-# 本地预览（等价 Pages 行为，含自动压缩）
-wrangler pages dev dist/jitendex-mdx-zh
 ```
 
-Dashboard 亦可 Operations → Pages → Direct Upload 拖入 `dist/<dict-id>/`。
-每次 deploy 生成新 deployment URL；`*.pages.dev` 为正式别名，旧 deployment 保留可回滚。
+- **用 wrangler CLI，不要用 Dashboard 拖拽**：本样例 628MB/397 文件，浏览器上传不可行；
+  wrangler 按内容哈希增量上传，未变更文件不重传、不占请求。
+- 每次 deploy 产生新 deployment URL，`*.pages.dev` 别名指向最新版；回滚 = Dashboard 选历史
+  deployment Rollback（内容寻址，秒级）。
 
-## 4. 缓存与响应头（`_headers` 文件，放站点根）
+## 4. `_headers` 与 404（两处实测坑，模板已修正）
 
-词条 id 仅同 revision 内稳定（FORMAT.md §10），**revision 更新必须整站替换并让
-manifest 及时失效**，因此：
+产物根部随转换器带三个部署文件（`templates/` 源，转换器自动复制）：
 
-```
-/manifest.json
-  Cache-Control: public, max-age=60, must-revalidate
-  Access-Control-Allow-Origin: *
+- **`_headers`**：缓存与 CORS。语法约束（官方规范）：
+  - 每个规则块**只允许一个路径**（`/NOTICE.md /style.css` 同行双路径无效，会静默不生效）；
+  - 多规则命中同一 URL 时头值**逗号拼接**——对 `Cache-Control` 会产生冲突指令，
+    因此规则路径不得重叠，**不要用 `/*` 通配叠加**；上限 100 条规则。
+- **`404.html` 必须存在**：Pages（含本地仿真实测）在无 `404.html` 时，未命中路径会
+  **回退到 `index.html` 并返回 200**。缺分片会被客户端当成有效 JSON 解析。带 `404.html`
+  后未命中返回真实 404（实测确认）。
+- `index.html`：站点落地页（说明+NOTICE 链接），否则根路径 404、且与上一条共同构成
+  200 回退陷阱。注意 Pages 对 `/index.html` 做 clean-URL 308 → `/`。
+- CORS（`Access-Control-Allow-Origin: *`）全开为有意设计：允许任意宿主跨域取片
+  （Touitsu 本地站、Rikai 预览等）。
 
-/query-guide.json
-  Cache-Control: public, max-age=600
-  Access-Control-Allow-Origin: *
+## 5. revision 缓存一致性（客户端义务）
 
-/index/*
-  Cache-Control: public, max-age=604800, immutable
-  Access-Control-Allow-Origin: *
+分片文件名不含 revision，但内容随 revision 变化，而词条 id 跨 revision 会重排。规则：
 
-/entries/*
-  Cache-Control: public, max-age=604800, immutable
-  Access-Control-Allow-Origin: *
+1. 客户端**所有分片请求都追加 `?r=<manifest.dict.revision>`**（Pages 缓存键含查询串，
+   实测正常服务）。旧 revision 的 URL 自然失效，`/index|entries|assets/*` 因此可安全
+   `immutable` 长缓存。
+2. `manifest.json` 本身 `max-age=60, must-revalidate`，revision 发布后 ≤60s 全网感知。
+3. 宿主本地缓存（IndexedDB/内存）以 `dictId + revision` 为键，revision 变更即整体作废。
+4. 部署即整目录替换（deploy 原子切换），不存在新旧文件混杂窗口。
 
-/assets/*
-  Cache-Control: public, max-age=31536000, immutable
-  Access-Control-Allow-Origin: *
+## 6. 部署后验收清单（每条均对应仿真可复现检查）
 
-/NOTICE.md /style.css
-  Cache-Control: public, max-age=3600
-  Access-Control-Allow-Origin: *
-```
+- [ ] `GET /` 200（落地页）；`GET /manifest.json` 200 且 `stats.keys` 与 VALIDATION.md 一致
+- [ ] 三模式各抽 1 词（如 `食べる` exact / `たべ` prefix / `語` suffix）按 query-guide 重放命中
+- [ ] 词条内 `#/e/<id>` 跳转不产生 404 分片请求（哈希锚点，本地路由）
+- [ ] `GET /entries/e-9999.json` → **404**（验证 404.html 生效，客户端能区分缺片）
+- [ ] 含图词条 avif/svg 200；NOTICE.md 可访问（浏览器会作为文件下载，属预期，见 §7）
+- [ ] 响应头：JSON 分片 `Cache-Control: … immutable` + `Access-Control-Allow-Origin: *`
 
-- 不需要 `_redirects`：词条跳转用哈希锚点 `#/e/<id>`（浏览器不发起请求，由宿主路由处理）。
-- CORS 全开是有意为之：设计目标是任何宿主（Touitsu 本地站、Rikai 网页预览等）可跨域取片渲染。
-- 渲染端安全：词条 HTML 必须放入 `<iframe sandbox="allow-scripts">` 或等效净化容器
-  （query-guide `render` 节），Pages 侧无 HTML，不存在 XSS 直达面。
+许可：公开站只部署可再分发词典（样例 CC BY-SA 4.0，NOTICE 不可移除，衍生部署保持同许可）。
 
-## 5. 更新与回滚
+## 7. 本地仿真记录（2026-12-16，`wrangler pages dev`，workerd 运行时）
 
-1. 重跑转换器 → `dist/<dict-id>/`（幂等，同 revision 字节级一致）。
-2. 跑校验器通过后 `wrangler pages deploy`。
-3. 新 revision 词条 id 不保证兼容旧值：宿主以 `manifest.dict.revision` 为缓存键
-   （旧 revision 的本地缓存整体作废）；需要新旧并存的灰度期，可临时用形态 B 加
-   `/<dict-id>-rev2026.08.11/>` 目录。
-4. 回滚：Dashboard 选择历史 deployment → Rollback（内容寻址，秒级）。
+实测通过：manifest/分片 gzip 自动压缩与 Content-Type；`_headers` 规则生效（含修正前
+双路径规则不生效的反证）；无 `404.html` 时缺路径 200+HTML 回退 → 加文件后 404；
+`?r=` 查询参数不影响取片；根路径经 index.html 200、`/index.html` 308 clean-URL。
 
-## 6. 部署后验收清单
-
-- [ ] `GET /manifest.json` 200，`format == "dictPartition/1.0"`，`stats.keys` 与 VALIDATION.md 一致
-- [ ] 完全匹配：按 query-guide 步骤查 `食べる` → 命中词条并渲染，样式与源 MDX 一致
-- [ ] 前方/后方：查 `たべ`(prefix)、查 `語`(suffix) → 候选列表含预期词
-- [ ] 词条内跳转：点击正文 `#/e/…` 链接 → 加载目标词条，无 404 分片
-- [ ] 资源：含图词条 avif/svg 正常显示（assets 路径 200）
-- [ ] `NOTICE.md` 可公开访问（CC BY-SA 4.0 署名义务，部署即分发，**不得移除**）
-
-## 7. 许可提醒
-
-公开站点仅部署已确认可再分发的词典（本样例 jitendex-mdx-zh：CC BY-SA 4.0，衍生部署须
-保持同许可并保留署名链，见 NOTICE.md）。商业词典仅可部署到受访问控制的私有环境。
+**仿真未覆盖（边缘行为，发布后按 §6 复查）**：真实边缘缓存命中率、brotli（仿真仅 gzip）、
+免费版 20,000 文件与 `PAGES_WRANGLER_MAJOR_VERSION=4` 行为、`text/markdown` 在各浏览器的
+下载/渲染差异（NOTICE.md 显示行为以线上为准）。
 
 Sources:
 - [Limits · Cloudflare Pages docs](https://developers.cloudflare.com/pages/platform/limits/)
+- [Headers (_headers) · Cloudflare Pages docs](https://developers.cloudflare.com/pages/configuration/headers/)

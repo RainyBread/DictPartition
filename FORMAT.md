@@ -37,6 +37,8 @@
     rewrite-log.json           # 全部非保真改写计数与规则版本
     link-map.json              # （可选）entry:// 原查询词 → entryId 解析样本/兜底表
     diff-report.md             # 人类可读差异说明
+  _headers / index.html / 404.html  # 部署配套（转换器自 templates/ 复制；404.html 必含，
+                                    # 否则 Pages 缺片请求会 200 回退 index.html，见 DEPLOYMENT.md §4）
 ```
 
 根目录可再放站点级 `site-manifest.json` 汇总多部词典（各子目录仍独立可部署）。
@@ -171,6 +173,9 @@
 
 ### 变更记录
 
+- 2026-12-16 v1.0.3：部署仿真修订——目录新增部署配套 `_headers`/`index.html`/`404.html`
+  （转换器自 templates/ 产出）；确立 `?r=<revision>` 缓存失效约定（DEPLOYMENT.md §5）；
+  修正 `_headers` 语法误用（单路径/规则不可重叠）。协议分片字段无变化。
 - 2026-12-16 v1.0.2：转换器等效性修正——分片排序键修正为与 §3「utf-16 code-unit 升序」一致
   （Python 实现必须用 `encode('utf-16-be')`，`utf-16-le` 为已知陷阱，两端互验见
   VALIDATION.md §7 / docs/QUERY-GUIDE.md §2）。

@@ -24,7 +24,7 @@ exit 0）+ 主评审用独立脚本按 query-guide 语义重放 exact/prefix/suf
 | 约束 | 限值 | 实测 | 结论 |
 |---|---|---|---|
 | 单文件大小 | ≤ 25MB（自设 20MiB 红线） | 最大 `entries/e-0006.json` = 8,406,381 B（8.01MiB） | ✓ |
-| 单词典文件数 | < 10,000 | 395（keys 29 + rev 29 + readings 6 + entries 75 + assets 249 + 根文件 7，含 `_headers`） | ✓ |
+| 单词典文件数 | < 10,000 | 397（keys 29 + rev 29 + readings 6 + entries 75 + assets 249 + 根文件 9，含 `_headers`/`index.html`/`404.html`） | ✓ |
 
 ## 3. 三种匹配模式（按 query-guide 重放）
 

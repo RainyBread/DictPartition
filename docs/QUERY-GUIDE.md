@@ -7,12 +7,12 @@
 
 ## 0. 加载模型（为什么不会全量下载）
 
-| 时机 | 加载文件 | 典型大小（压缩传输后） |
+| 时机 | 加载文件 | 实测传输大小（gzip，`wrangler pages dev` 仿真） |
 |---|---|---|
-| 会话启动 | `manifest.json`（含全部路由表） | ~40KB |
-| 每次查询 | 1 个命中索引分片（keys/rev/readings 之一） | 15–50KB |
-| 查看详情 | 1 个词条分片 `entries/e-XXXX.json` | ~600KB |
-| 词条跳转 | 通常同片免载；跨片 +1 请求 | — |
+| 会话启动 | `manifest.json`（含全部路由表） | 10.6KB（原始 48KB） |
+| 每次查询 | 1 个命中索引分片（keys/rev/readings 之一） | ~140KB |
+| 查看详情 | 1 个词条分片 `entries/e-XXXX.json` | ~600KB（原始 8.4MB） |
+| 词条跳转 | 通常同片免载；跨片 +1 请求 | 同词条分片 |
 
 一次「搜索→看词条→跳转两次」典型流量 < 2MB。分片按 UTF-16 键序聚类，相邻词的词条同片，
 连续浏览几乎不再拉新片。
@@ -109,8 +109,11 @@ jump e133907: 1 hit(s)
 
 ## 7. 错误处理与缓存
 
-- 分片 404/解析失败：**明确报错，不静默降级**（对齐 Touitsu `missing_index` 原则）；宿主可
-  回退整词查询提示。
+- 分片 404/解析失败：**明确报错，不静默降级**（对齐 Touitsu `missing_index` 原则）。
+  部署侧必须带 `404.html`，否则 Pages 会把未命中路径回退成 `index.html` 且状态 200
+  （实测，见 DEPLOYMENT.md §4），客户端务必校验 `content-type: application/json`。
+- **revision 缓存串扰**：所有远端分片请求追加 `?r=<manifest.dict.revision>`
+  （DEPLOYMENT.md §5；本地文件读取无需）。
 - 宿主缓存键：`dictId + manifest.dict.revision`；revision 变更即全量失效（id 不跨 revision 稳定）。
 - 客户端 LRU 建议：manifest 常驻；索引/词条分片缓存 20–50 片（IndexedDB 或内存均可）。
 
