@@ -163,6 +163,10 @@ export class DictQuery {
   }
 
   async init() {
+    if (location.protocol === 'file:')
+      throw new Error('不能以 file:// 直接打开：浏览器禁止本地页面 fetch 词典分片。'
+        + '本地请在此目录运行  python -m http.server 8789  后访问 http://127.0.0.1:8789/ ；'
+        + '或按 README 部署到 Cloudflare Pages。');
     this.manifest = await this.loadJson('manifest.json');
     const m = this.manifest;
     if (!m || typeof m !== 'object' || !String(m.format || '').startsWith('dictPartition/1.'))
