@@ -16,6 +16,8 @@ dictPartition/
     validate_partition.py       # 独立校验器（重读源词典，核对词条数/保真/模式/跳转）
   dist/<dict-id>/               # 可直接部署的词典产物（= 下节目录结构）
   templates/_headers            # Cloudflare Pages 缓存/CORS 头模板（随产物部署）
+  examples/dictQuery.mjs        # 查询参考实现（Node 零依赖，可跑通三模式+跳转）
+  docs/QUERY-GUIDE.md           # 查询指南实现说明与样例
   VALIDATION.md                 # 样例词典转换校验报告
   DEPLOYMENT.md                 # Cloudflare Pages 部署指南（限制/步骤/缓存/回滚/验收）
 ```
