@@ -1,0 +1,113 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "dictPartition/query-guide.schema.json",
+  "title": "dictPartition query guide v1.0",
+  "description": "静态分片词典的查询契约。实例文件位于每部词典目录根部 query-guide.json，路径均相对词典目录根。",
+  "type": "object",
+  "required": ["format", "dictId", "load", "steps", "modes", "jump"],
+  "properties": {
+    "format": {"type": "string", "const": "dictPartition/1.0"},
+    "dictId": {"type": "string"},
+    "lang": {"type": "string", "description": "如 ja-zh、en-us"},
+    "load": {
+      "type": "object",
+      "description": "查询启动只需加载的文件；分片按需加载",
+      "required": ["manifest"],
+      "properties": {
+        "manifest": {"type": "string", "const": "manifest.json"},
+        "style": {"type": "string"}
+      }
+    },
+    "steps": {
+      "type": "array",
+      "description": "有序实现步骤，按序实现即得完整查词闭环",
+      "items": {
+        "type": "object",
+        "required": ["id", "title", "action"],
+        "properties": {
+          "id": {"type": "string", "enum": ["normalize", "route", "match", "candidates", "detail", "render", "jump"]},
+          "title": {"type": "string"},
+          "action": {"type": "string", "description": "自然语言算法说明"},
+          "pseudocode": {"type": "string"},
+          "inputs": {"type": "array", "items": {"type": "string"}},
+          "outputs": {"type": "array", "items": {"type": "string"}},
+          "errors": {"type": "array", "items": {"type": "string"}, "description": "缺文件/未命中等降级路径"}
+        }
+      }
+    },
+    "normalization": {
+      "type": "array",
+      "description": "按序应用的归一化原子操作",
+      "items": {
+        "type": "object",
+        "required": ["op", "algo"],
+        "properties": {
+          "op": {"type": "string", "enum": ["nfkc", "nfc", "casefold", "kana-fold", "strip", "collapse-space", "strip-trailing-paren"]},
+          "algo": {"type": "string"},
+          "jsHint": {"type": "string"}
+        }
+      }
+    },
+    "modes": {
+      "type": "object",
+      "description": "三种匹配模式的分片与算法",
+      "required": ["exact", "prefix", "suffix"],
+      "properties": {
+        "exact": {"$ref": "#/definitions/mode"},
+        "prefix": {"$ref": "#/definitions/mode"},
+        "suffix": {"$ref": "#/definitions/mode"}
+      }
+    },
+    "candidates": {
+      "type": "object",
+      "properties": {
+        "order": {"type": "array", "items": {"type": "string"}, "description": "如 [\"exact\",\"readings\",\"prefix\"]"},
+        "dedupeBy": {"type": "string", "const": "entryRef"},
+        "limit": {"type": "integer", "default": 20}
+      }
+    },
+    "jump": {
+      "type": "object",
+      "required": ["entryAnchor", "queryFallback"],
+      "properties": {
+        "entryAnchor": {"type": "string", "description": "命中词条内跳转的锚点模板，如 \"#/e/{id}\""},
+        "queryFallback": {"type": "string", "description": "未解析跳转回退到查询流程的锚点模板，如 \"#/q/{query}\""},
+        "resourceRef": {"type": "string", "description": "改写后资源引用的解析规则"},
+        "externalLink": {"type": "string"}
+      }
+    },
+    "render": {
+      "type": "object",
+      "properties": {
+        "sandbox": {"type": "string", "const": "iframe-srcdoc-allow-scripts"},
+        "styleInjection": {"type": "string", "const": "global-once"},
+        "htmlField": {"type": "string", "const": "html"}
+      }
+    },
+    "sharding": {
+      "type": "object",
+      "properties": {
+        "keyFilePattern": {"type": "string"},
+        "revFilePattern": {"type": "string"},
+        "readingsFilePattern": {"type": "string"},
+        "entryFilePattern": {"type": "string"},
+        "entryRefFormat": {"type": "string", "const": "{shardIndex}:{itemIndex}"},
+        "maxFileBytes": {"type": "integer"},
+        "sortOrder": {"type": "string", "const": "utf-16-code-unit"}
+      }
+    }
+  },
+  "definitions": {
+    "mode": {
+      "type": "object",
+      "required": ["shardKind", "algorithm"],
+      "properties": {
+        "shardKind": {"type": "string", "enum": ["keys", "rev", "readings"]},
+        "transform": {"type": "string", "description": "输入预处理，如 suffix 模式下的 reverse"},
+        "algorithm": {"type": "string"},
+        "pseudocode": {"type": "string"},
+        "crossShard": {"type": "string", "description": "溢出续扫规则"}
+      }
+    }
+  }
+}

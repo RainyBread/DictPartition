@@ -1,0 +1,508 @@
+/*!
+ * style.css - MDict / EBWin4 / GoldenDict stylesheet for the MDX conversion of
+ * "Jitendex.org [2026-08-11] 中文版 全库校订去重版" (jitendex-yomitan-zh).
+ *
+ * Adapted from the Jitendex dictionary stylesheet (styles.css in the source
+ * Yomitan package), Copyright (C) 2025 Stephen Kraus, licensed under
+ * Creative Commons Attribution-ShareAlike 4.0 International (CC BY-SA 4.0).
+ * Changes for this MDX conversion: rewritten without CSS nesting, custom
+ * properties or color-mix() for cross-reader compatibility (EBWin4/IE11,
+ * GoldenDict-ng, MDict), added rules for MDX wrapper elements, images and
+ * merged records. Released under CC BY-SA 4.0 as part of this adaptation.
+ * No CSS from the Yomitan extension (GPL-3.0) is included.
+ */
+
+html, body {
+    margin: 0;
+    padding: 0;
+}
+
+.entry {
+    font-family: "Segoe UI", "Microsoft YaHei", "Yu Gothic UI", "Meiryo", "MS PGothic", sans-serif;
+    font-size: 15px;
+    line-height: 1.6;
+    color: #222;
+    text-align: left;
+    margin: 0;
+    padding: 0;
+}
+
+hr.mdxfix-multi-article-sep {
+    border: 0;
+    border-top: 1px dashed #aaa;
+    margin: 0.8em 0;
+}
+
+/* ---- headword / entry tags ------------------------------------------- */
+
+.entry .headword {
+    font-size: 1.45em;
+    font-weight: bold;
+    line-height: 1.4;
+    margin-bottom: 0.15em;
+}
+
+.entry .headword rt {
+    font-size: 0.55em;
+    font-weight: normal;
+    color: #555;
+}
+
+.entry .entry-tags {
+    margin: 0.1em 0 0.25em 0;
+}
+
+.entry .entry-tag {
+    display: inline-block;
+    border-radius: 0.3em;
+    font-size: 0.75em;
+    font-weight: bold;
+    margin-right: 0.4em;
+    padding: 0.1em 0.35em;
+    vertical-align: text-bottom;
+    white-space: nowrap;
+    word-break: keep-all;
+    background-color: #565656;
+    color: #ffffff;
+}
+
+.entry .entry-tag[data-category="popular"] {
+    background-color: #b8860b;
+    color: #ffffff;
+}
+
+.entry .entry-tag[data-category="frequent"] {
+    background-color: #2e7d32;
+    color: #ffffff;
+}
+
+.entry .entry-tag[data-category="archaism"] {
+    background-color: #6d4c41;
+    color: #ffffff;
+}
+
+.entry .entry-tag[data-category="expression"] {
+    background-color: #1565c0;
+    color: #ffffff;
+}
+
+/* ---- generic list / definition structure ----------------------------- */
+
+.entry ul,
+.entry ol {
+    margin: 0.15em 0;
+    padding-left: 1.4em;
+}
+
+.entry li {
+    margin: 0.1em 0;
+}
+
+.entry .definition-items {
+    margin: 0.15em 0 0.15em 1.3em;
+    padding-left: 0.4em;
+}
+
+.entry .definition-item {
+    margin: 0.15em 0;
+}
+
+ul[data-sc-content="sense-groups"] {
+    list-style-type: square;
+}
+
+ul[data-sc-content="glossary"] {
+    list-style-type: disc;
+}
+
+li[data-sc-content="sense"] {
+    padding-left: 0.15em;
+    margin-top: 0.15em;
+}
+
+li[data-sc-content="sense"] > ul[data-sc-content="glossary"] {
+    list-style-type: none;
+    padding-left: 0.25em;
+}
+
+li[data-sc-content="sense-group"],
+li[data-sc-content="forms"] {
+    padding-left: 0.25em;
+}
+
+div[data-sc-content="forms"],
+li[data-sc-content="forms"] {
+    margin-top: 0.5em;
+}
+
+.entry .redirect-note {
+    color: #777;
+    font-size: 0.9em;
+}
+
+/* ---- ruby ------------------------------------------------------------- */
+
+.entry ruby {
+    ruby-align: center;
+}
+
+.entry rt {
+    font-size: 0.55em;
+    color: #555;
+}
+
+/* ---- inline tags ------------------------------------------------------ */
+
+span[title] {
+    cursor: help;
+}
+
+span[data-sc-class="tag"] {
+    border-radius: 0.3em;
+    font-size: 0.8em;
+    font-weight: bold;
+    margin-right: 0.5em;
+    padding: 0.2em 0.3em;
+    vertical-align: text-bottom;
+    word-break: keep-all;
+}
+
+span[data-sc-content="part-of-speech-info"] {
+    background-color: #565656;
+    color: #ffffff;
+}
+
+span[data-sc-content="misc-info"] {
+    background-color: #a52a2a;
+    color: #ffffff;
+}
+
+span[data-sc-content="field-info"] {
+    background-color: #800080;
+    color: #ffffff;
+}
+
+span[data-sc-content="dialect-info"] {
+    background-color: #008000;
+    color: #ffffff;
+}
+
+span[data-sc-content="lang-source-wasei"] {
+    background-color: #ffa500;
+    color: #000000;
+    margin-left: 0.5em;
+    margin-right: 0;
+}
+
+span[data-sc-content="forms-label"] {
+    background-color: #565656;
+    color: #ffffff;
+}
+
+span[data-sc-content="registered-trademark"] {
+    vertical-align: super;
+    font-size: 0.6em;
+}
+
+/* ---- extra boxes (xref / antonym / notes / examples / info) ----------- */
+
+div[data-sc-content="extra-info"] {
+    margin-left: 0.5em;
+}
+
+div[data-sc-class="extra-box"] {
+    border-radius: 0.4em;
+    border-left-style: solid;
+    border-left-width: 3px;
+    border-left-color: #777;
+    margin-bottom: 0.5em;
+    margin-top: 0.5em;
+    padding: 0.5em;
+    width: -moz-fit-content;
+    width: fit-content;
+    max-width: 96%;
+}
+
+div[data-sc-class="extra-content"] {
+    margin-left: 0.5em;
+}
+
+div[data-sc-class="extra-label"] {
+    color: #777;
+    font-size: 0.8em;
+    font-style: italic;
+}
+
+div[data-sc-content="info-gloss"] {
+    border-left-color: #008000;
+    background-color: #f2f8f2;
+}
+
+div[data-sc-content="sense-note"] {
+    border-left-color: #daa520;
+    background-color: #fdf8ec;
+}
+
+div[data-sc-content="lang-source"] {
+    border-left-color: #800080;
+    background-color: #f8f2f8;
+}
+
+div[data-sc-content="xref"] {
+    border-left-color: #1a73e8;
+    background-color: #eef4fd;
+}
+
+div[data-sc-content="xref"] span[data-sc-content="reference-label"] {
+    color: #1a73e8;
+}
+
+div[data-sc-content="antonym"] {
+    border-left-color: #a52a2a;
+    background-color: #f9f0f0;
+}
+
+div[data-sc-content="antonym"] span[data-sc-content="reference-label"] {
+    color: #a52a2a;
+}
+
+div[data-sc-content="example-sentence"] {
+    border-left-color: #444444;
+    background-color: #f5f5f5;
+}
+
+span[data-sc-content="reference-label"] {
+    font-size: 0.8em;
+    margin-right: 0.5em;
+}
+
+div[data-sc-content="xref-content"],
+div[data-sc-content="antonym-content"] {
+    font-size: 1.25em;
+}
+
+div[data-sc-content="xref-glossary"],
+div[data-sc-content="antonym-glossary"] {
+    font-size: 0.8em;
+    color: #555;
+}
+
+div[data-sc-content="example-sentence-a"] {
+    font-size: 1.25em;
+}
+
+div[data-sc-content="example-sentence-b"] {
+    font-size: 0.85em;
+    color: #444;
+}
+
+span[data-sc-content="example-keyword"] {
+    color: #1b7f1b;
+    font-weight: bold;
+}
+
+span[data-sc-content="attribution-footnote"] {
+    color: #777;
+    font-size: 0.8em;
+    margin-left: 0.25em;
+    vertical-align: top;
+}
+
+/* ---- graphics / images ------------------------------------------------ */
+
+div[data-sc-content="graphic"] {
+    margin-bottom: 0.5em;
+    margin-top: 0.5em;
+}
+
+img.gloss-image {
+    max-width: 100%;
+    height: auto;
+    vertical-align: middle;
+}
+
+img.gloss-image-bg {
+    background-color: #ffffff;
+    border: 2px solid #333333;
+    border-radius: 6px;
+    padding: 2px;
+    -webkit-box-sizing: border-box;
+    box-sizing: border-box;
+}
+
+img.gloss-image-mono {
+    vertical-align: -0.15em;
+}
+
+div[data-sc-content="graphic-attribution"] {
+    font-size: 70%;
+    margin-top: 0.25em;
+    color: #666;
+}
+
+/* ---- forms tables ------------------------------------------------------ */
+
+div[data-sc-content="forms"] ul,
+li[data-sc-content="forms"] ul {
+    font-size: 1.15em;
+    list-style-type: circle;
+}
+
+div[data-sc-content="forms"] table,
+li[data-sc-content="forms"] table {
+    border-collapse: collapse;
+    margin-top: 0.2em;
+}
+
+.entry table {
+    border-collapse: collapse;
+}
+
+.entry th,
+.entry td {
+    border: 1px solid #cccccc;
+    padding: 0.15em 0.4em;
+    vertical-align: top;
+}
+
+div[data-sc-content="forms"] th,
+li[data-sc-content="forms"] th {
+    border-width: 1px;
+    font-weight: normal;
+    text-align: left;
+}
+
+div[data-sc-content="forms"] td,
+li[data-sc-content="forms"] td {
+    border-width: 1px;
+    text-align: center;
+}
+
+div[data-sc-content="forms"] td span,
+li[data-sc-content="forms"] td span {
+    display: inline-block;
+    min-width: 1.3em;
+    font-weight: bold;
+    border-radius: 50%;
+    line-height: 1.3em;
+}
+
+th[data-sc-content="forms-row-senses"],
+tr[data-sc-content="forms-col-senses-row"] th {
+    text-align: center;
+}
+
+tr[data-sc-content="forms-header-row"] th {
+    font-size: 1.15em;
+    text-align: center;
+    vertical-align: bottom;
+}
+
+tr[data-sc-content="forms-header-row"] th span[data-sc-class="old-character"] {
+    text-decoration: underline;
+    -webkit-text-decoration-style: dotted;
+    text-decoration-style: dotted;
+}
+
+span[data-sc-class="form-special"] {
+    color: #dc143c;
+}
+
+td[data-sc-class="form-pri"] span {
+    color: #ffffff;
+    background-color: #2e8b57;
+}
+
+td[data-sc-class="form-pri"] span::before {
+    content: "△";
+}
+
+td[data-sc-class="form-irr"] span {
+    color: #ffffff;
+    background-color: #dc143c;
+}
+
+td[data-sc-class="form-irr"] span::before {
+    content: "✕";
+}
+
+td[data-sc-class="form-out"] span {
+    color: #ffffff;
+    background-color: #1e5fbf;
+}
+
+td[data-sc-class="form-out"] span::before {
+    content: "古";
+}
+
+td[data-sc-class="form-old"] span {
+    color: #ffffff;
+    background-color: #1e5fbf;
+}
+
+td[data-sc-class="form-old"] span::before {
+    content: "旧";
+}
+
+td[data-sc-class="form-rare"] span {
+    color: #ffffff;
+    background-color: #800080;
+}
+
+td[data-sc-class="form-rare"] span::before {
+    content: "▽";
+}
+
+td[data-sc-class="form-valid"] span {
+    color: #222222;
+    background-color: #e6e6e6;
+}
+
+td[data-sc-class="form-valid"] span::before {
+    content: "◇";
+}
+
+/* ---- attribution / redirect -------------------------------------------- */
+
+div[data-sc-content="attribution"] {
+    font-size: 0.7em;
+    text-align: right;
+    color: #777;
+    margin-top: 0.3em;
+}
+
+div[data-sc-content="redirect-glossary"] {
+    font-size: 1.6em;
+    margin-top: 0.2em;
+}
+
+/* ---- links ------------------------------------------------------------- */
+
+.entry a {
+    color: #1a5fb4;
+    text-decoration: none;
+}
+
+.entry a:hover {
+    text-decoration: underline;
+}
+
+/* ---- about / attribution page ------------------------------------------ */
+
+.entry.about {
+    font-size: 14px;
+}
+
+.entry.about h2 {
+    font-size: 1.2em;
+    margin: 0.8em 0 0.3em;
+}
+
+.entry.about p,
+.entry.about li {
+    margin: 0.25em 0;
+}
+
+.entry.about ul {
+    padding-left: 1.4em;
+}
