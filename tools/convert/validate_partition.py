@@ -43,7 +43,8 @@ def normalize(s: str) -> str:
 
 
 def skey(s: str) -> bytes:
-    return s.encode('utf-16-le')
+    # SPEC order: utf-16 code-unit ascending == UTF-16BE byte compare == JS `<`
+    return s.encode('utf-16-be')
 
 
 _LEAD = re.compile(rb'(?:^[ \t\r\n]*<link\b[^>]*?stylesheet[^>]*?>)+', re.I)

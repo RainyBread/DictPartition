@@ -171,6 +171,9 @@
 
 ### 变更记录
 
+- 2026-12-16 v1.0.2：转换器等效性修正——分片排序键修正为与 §3「utf-16 code-unit 升序」一致
+  （Python 实现必须用 `encode('utf-16-be')`，`utf-16-le` 为已知陷阱，两端互验见
+  VALIDATION.md §7 / docs/QUERY-GUIDE.md §2）。
 - 2026-12-16 v1.0.1：按 jitendex-mdx-zh 首次转换落地补充勘误——assets 保留原相对目录结构且
   `\style.css` 落站点根；entry id 0 基明确；跨片续扫为规范行为；readings 以多键派生为最小充分
   来源（ruby 提取为可选增强）；R1 明确仅剥离前导样式链接。

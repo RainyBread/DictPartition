@@ -68,8 +68,10 @@ def normalize(s: str) -> str:
 
 
 def sort_key(s: str) -> bytes:
-    # utf-16 code-unit ordering: little-endian byte compare == code-unit order
-    return s.encode('utf-16-le')
+    # utf-16 code-unit ordering: big-endian byte compare == code-unit order
+    # (matches JS default `<` on strings, incl. surrogate pairs; little-endian
+    #  byte compare is WRONG — it swaps on the low byte first)
+    return s.encode('utf-16-be')
 
 
 def reverse_norm(s: str) -> str:
@@ -643,7 +645,7 @@ def build_query_guide(dict_id, lang, manifest):
     ]
 
     cmp_note = ('Compare keys by UTF-16 code-unit order (JS default < on strings; '
-                'in other languages compare s.encode("utf-16-le")).')
+                'in other languages compare s.encode("utf-16-be")).')
 
     exact = {
         'shardKind': 'keys',
