@@ -1,0 +1,23 @@
+/manifest.json
+  Cache-Control: public, max-age=60, must-revalidate
+  Access-Control-Allow-Origin: *
+
+/query-guide.json
+  Cache-Control: public, max-age=600
+  Access-Control-Allow-Origin: *
+
+/index/*
+  Cache-Control: public, max-age=604800, immutable
+  Access-Control-Allow-Origin: *
+
+/entries/*
+  Cache-Control: public, max-age=604800, immutable
+  Access-Control-Allow-Origin: *
+
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
+  Access-Control-Allow-Origin: *
+
+/NOTICE.md /style.css
+  Cache-Control: public, max-age=3600
+  Access-Control-Allow-Origin: *

@@ -15,7 +15,9 @@ dictPartition/
     mdx2partition.py            # MDX → dictPartition 转换器（可复现）
     validate_partition.py       # 独立校验器（重读源词典，核对词条数/保真/模式/跳转）
   dist/<dict-id>/               # 可直接部署的词典产物（= 下节目录结构）
+  templates/_headers            # Cloudflare Pages 缓存/CORS 头模板（随产物部署）
   VALIDATION.md                 # 样例词典转换校验报告
+  DEPLOYMENT.md                 # Cloudflare Pages 部署指南（限制/步骤/缓存/回滚/验收）
 ```
 
 ## 转换器使用
@@ -50,13 +52,15 @@ dist/jitendex-mdx-zh/
 
 ## 部署到 Cloudflare Pages
 
-1. 直接上传：`wrangler pages deploy dist/jitendex-mdx-zh --project-name=<proj>`
-   （或将 `dist/` 作为站点根，多词典即为多个子目录 `/jitendex-mdx-zh/`、`/<other>/`…）。
-2. 约束已内置：单文件 ≤ 20MiB（Pages 上限 25MiB 留余量）、单词典文件数 < 10,000；
-   若接近上限需拆分子项目。
-3. JSON 静态资源由 Cloudflare 自动 brotli/gzip 传输压缩；无需任何函数/API。
-4. 跨域嵌入渲染时建议：词条 `html` 放入 `sandbox` iframe，按 query-guide `render` 节注入
-   style.css；`#/e/<id>` 锚点击转为前端路由发起的词条加载。
+详见 [DEPLOYMENT.md](DEPLOYMENT.md)（限制对照、直传步骤、`_headers` 缓存策略、
+revision 更新与回滚、部署后验收清单、许可提醒）。要点：
+
+1. `wrangler pages deploy dist/jitendex-mdx-zh --project-name=<proj>`（或将 `dist/` 作为站点根，
+   多词典即多个子目录 `/jitendex-mdx-zh/`、`/<other>/`…）。
+2. 约束已内置：单文件 ≤ 20MiB（Pages 上限 25MiB）、单词典文件数 < 10,000（Pages 免费版站点
+   上限 20,000）；JSON 分片经 Pages 自动压缩后传输约 8%。
+3. 纯静态 GET，无需 Worker/函数；哈希锚点 `#/e/<id>` 不需要 SPA 重写。
+4. 渲染端：词条 `html` 放入 `sandbox` iframe，按 query-guide `render` 节注入 style.css。
 
 ## 使用方接入（按 query-guide 实现即得闭环）
 
