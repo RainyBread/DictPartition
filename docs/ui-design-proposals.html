@@ -1,0 +1,851 @@
+<!doctype html>
+<html lang="zh-CN" data-proposal="A" data-theme="light" data-viewport="desktop">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>jisho.rainybread.top — 界面优化三方案可交互原型（基于 Touitsu 12.18 设计系统）</title>
+<style>
+/* ==========================================================================
+   Design Tokens — 传承 Touitsu 12.18 Japanese Editorial + 三方案变量映射
+   ========================================================================== */
+:root {
+  --font-ui: "Noto Sans SC", "Microsoft YaHei UI", system-ui, -apple-system, sans-serif;
+  --font-ja: "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Noto Sans JP", "Meiryo", sans-serif;
+  --font-ja-serif: "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif JP", Georgia, serif;
+  --ease: cubic-bezier(0.2, 0, 0, 1);
+  --dur: 160ms;
+}
+
+/* ---------- 方案 A: Japanese Editorial（和纸编排 · Touitsu 12.18 同源） ---------- */
+[data-proposal="A"][data-theme="light"] {
+  --bg-page: #F9F8F5;
+  --bg-surface: #FFFFFF;
+  --bg-subtle: #F2F0EA;
+  --bg-hover: #EAE7DF;
+  --bg-selected: #EDF2FC;
+  --text-primary: #1C1B19;
+  --text-secondary: #5A5751;
+  --text-muted: #8A867E;
+  --border: #E6E3DC;
+  --border-strong: #CFCBC1;
+  --brand: #2B59C3;
+  --brand-hover: #2147A0;
+  --brand-soft: #EDF2FC;
+  --accent-inflect: #B86E00;
+  --accent-inflect-bg: #FDF4E3;
+  --accent-mock: #267A52;
+  --accent-mock-bg: #EBF7F1;
+  --radius-sm: 4px; --radius-md: 6px; --radius-lg: 8px;
+  --shadow-card: 0 1px 2px rgba(28, 27, 25, 0.05);
+  --headword-font: var(--font-ja-serif);
+}
+[data-proposal="A"][data-theme="dark"] {
+  --bg-page: #141311;
+  --bg-surface: #1C1B18;
+  --bg-subtle: #24221E;
+  --bg-hover: #2D2B26;
+  --bg-selected: #1E2C47;
+  --text-primary: #EDEBE6;
+  --text-secondary: #A6A198;
+  --text-muted: #757068;
+  --border: #2C2A25;
+  --border-strong: #3E3B34;
+  --brand: #6B94F2;
+  --brand-hover: #83A6F5;
+  --brand-soft: #1B253A;
+  --accent-inflect: #E5A445;
+  --accent-inflect-bg: #332713;
+  --accent-mock: #4CC38A;
+  --accent-mock-bg: #162E23;
+  --radius-sm: 4px; --radius-md: 6px; --radius-lg: 8px;
+  --shadow-card: 0 2px 6px rgba(0, 0, 0, 0.35);
+  --headword-font: var(--font-ja-serif);
+}
+
+/* ---------- 方案 B: Zen Reader（单栏聚焦 · 移动端优先） ---------- */
+[data-proposal="B"][data-theme="light"] {
+  --bg-page: #FAF9F6;
+  --bg-surface: #FFFFFF;
+  --bg-subtle: #F3F1EC;
+  --bg-hover: #EBE8E0;
+  --bg-selected: #EBF2FF;
+  --text-primary: #1F1E1C;
+  --text-secondary: #5E5B55;
+  --text-muted: #8E8A82;
+  --border: #E8E5DE;
+  --border-strong: #D2CEC4;
+  --brand: #2B59C3;
+  --brand-hover: #1E4499;
+  --brand-soft: #EDF2FC;
+  --accent-inflect: #B86E00;
+  --accent-inflect-bg: #FDF4E3;
+  --accent-mock: #267A52;
+  --accent-mock-bg: #EBF7F1;
+  --radius-sm: 8px; --radius-md: 12px; --radius-lg: 14px;
+  --shadow-card: 0 4px 16px rgba(28, 27, 25, 0.05);
+  --headword-font: var(--font-ja-serif);
+}
+[data-proposal="B"][data-theme="dark"] {
+  --bg-page: #121210;
+  --bg-surface: #1B1A17;
+  --bg-subtle: #24231F;
+  --bg-hover: #2E2C27;
+  --bg-selected: #1C2942;
+  --text-primary: #F0EEE9;
+  --text-secondary: #A8A39A;
+  --text-muted: #767169;
+  --border: #2B2924;
+  --border-strong: #3D3A33;
+  --brand: #739AF5;
+  --brand-hover: #8CAEF8;
+  --brand-soft: #1B253A;
+  --accent-inflect: #E5A445;
+  --accent-inflect-bg: #332713;
+  --accent-mock: #4CC38A;
+  --accent-mock-bg: #162E23;
+  --radius-sm: 8px; --radius-md: 12px; --radius-lg: 14px;
+  --shadow-card: 0 6px 20px rgba(0, 0, 0, 0.4);
+  --headword-font: var(--font-ja-serif);
+}
+
+/* ---------- 方案 C: Modern Workspace（双栏工作台 · 多词典效率向） ---------- */
+[data-proposal="C"][data-theme="light"] {
+  --bg-page: #F5F7FA;
+  --bg-surface: #FFFFFF;
+  --bg-subtle: #EDF1F6;
+  --bg-hover: #E3E9F1;
+  --bg-selected: #E5EEFF;
+  --text-primary: #151922;
+  --text-secondary: #4E586B;
+  --text-muted: #828DA1;
+  --border: #E1E6EE;
+  --border-strong: #C5CFDE;
+  --brand: #2F6FED;
+  --brand-hover: #2159CC;
+  --brand-soft: #EAF1FE;
+  --accent-inflect: #C27400;
+  --accent-inflect-bg: #FFF5E4;
+  --accent-mock: #1E8E5A;
+  --accent-mock-bg: #E8F7F0;
+  --radius-sm: 6px; --radius-md: 8px; --radius-lg: 12px;
+  --shadow-card: 0 2px 10px rgba(21, 25, 34, 0.06);
+  --headword-font: var(--font-ja);
+}
+[data-proposal="C"][data-theme="dark"] {
+  --bg-page: #111418;
+  --bg-surface: #1A1F26;
+  --bg-subtle: #222933;
+  --bg-hover: #2A3240;
+  --bg-selected: #1C2E4F;
+  --text-primary: #F2F4F7;
+  --text-secondary: #A2AEC0;
+  --text-muted: #6C788C;
+  --border: #28313E;
+  --border-strong: #394658;
+  --brand: #5C92FF;
+  --brand-hover: #7CA8FF;
+  --brand-soft: #182742;
+  --accent-inflect: #F0AC43;
+  --accent-inflect-bg: #332510;
+  --accent-mock: #45C486;
+  --accent-mock-bg: #142E22;
+  --radius-sm: 6px; --radius-md: 8px; --radius-lg: 12px;
+  --shadow-card: 0 4px 16px rgba(0, 0, 0, 0.45);
+  --headword-font: var(--font-ja);
+}
+
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  font-family: var(--font-ui);
+  background: #222326;
+  color: var(--text-primary);
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ==========================================================================
+   顶部原型控制台（仅用于方案对比预览，不属于最终线上页面）
+   ========================================================================== */
+.proto-bar {
+  position: sticky; top: 0; z-index: 999;
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+  padding: 10px 18px;
+  background: #18191C; color: #EDEBE6;
+  border-bottom: 1px solid #303238;
+  font-size: 13px;
+}
+.proto-group { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.proto-title { font-weight: 600; color: #fff; margin-right: 6px; }
+.proto-btn {
+  border: 1px solid #3A3D45; background: #24262B; color: #D2D5DC;
+  padding: 5px 11px; border-radius: 6px; cursor: pointer; font-size: 12.5px;
+  transition: all var(--dur) var(--ease);
+}
+.proto-btn:hover { background: #31343C; color: #fff; }
+.proto-btn.on { background: #2B59C3; border-color: #4A78E0; color: #fff; font-weight: 600; }
+.proto-desc {
+  background: #202226; color: #B6BAC4; font-size: 12.5px;
+  padding: 8px 18px; border-bottom: 1px solid #2E3036;
+  display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;
+}
+.proto-desc strong { color: #fff; }
+
+/* ==========================================================================
+   视口容器（支持桌面全宽 / 390px 手机模拟框）
+   ========================================================================== */
+.stage {
+  min-height: calc(100vh - 84px);
+  background: var(--bg-page);
+  transition: background var(--dur) var(--ease);
+}
+[data-viewport="mobile"] .stage {
+  background: #2A2C31;
+  padding: 20px 12px 40px;
+  display: flex; justify-content: center;
+}
+.app-shell {
+  width: 100%;
+  min-height: calc(100vh - 84px);
+  background: var(--bg-page);
+  color: var(--text-primary);
+}
+[data-viewport="mobile"] .app-shell {
+  width: 390px;
+  min-height: 760px;
+  max-height: 820px;
+  overflow-y: auto;
+  border-radius: 26px;
+  border: 8px solid #141518;
+  box-shadow: 0 20px 60px rgba(0,0,0,0.55);
+}
+
+/* ==========================================================================
+   应用公共头部（去掉了左上角 ja-zh 与生硬英文）
+   ========================================================================== */
+.app-hdr {
+  position: sticky; top: 0; z-index: 20;
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 10px 20px;
+  background: var(--bg-surface);
+  border-bottom: 1px solid var(--border);
+}
+[data-viewport="mobile"] .app-hdr { padding: 10px 14px; }
+.brand {
+  display: flex; align-items: baseline; gap: 8px; min-width: 0;
+}
+.brand-name {
+  font-size: 16px; font-weight: 600; color: var(--text-primary);
+  white-space: nowrap;
+}
+.brand-sub {
+  font-family: var(--font-ja-serif); font-size: 13px; color: var(--text-secondary);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.hdr-right { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
+.dict-select {
+  height: 32px; padding: 0 10px; border-radius: var(--radius-sm);
+  border: 1px solid var(--border-strong); background: var(--bg-subtle);
+  color: var(--text-primary); font-size: 12.5px; cursor: pointer;
+}
+.hdr-link {
+  font-size: 12.5px; color: var(--text-secondary); text-decoration: none;
+}
+.hdr-link:hover { color: var(--brand); }
+
+/* ==========================================================================
+   三方案差异化布局
+   ========================================================================== */
+.app-main {
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 18px 20px 40px;
+}
+[data-viewport="mobile"] .app-main { padding: 12px 12px 28px; }
+
+/* 方案 A & C：桌面端左右双栏 */
+[data-proposal="A"] .layout-grid,
+[data-proposal="C"] .layout-grid {
+  display: grid;
+  grid-template-columns: 330px 1fr;
+  gap: 20px;
+  align-items: start;
+}
+[data-viewport="mobile"] .layout-grid {
+  display: flex !important;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* 方案 B：单栏聚焦居中 */
+[data-proposal="B"] .app-main { max-width: 780px; }
+[data-proposal="B"] .layout-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+/* 左侧 / 顶部搜索面板 */
+.search-panel {
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 14px;
+  box-shadow: var(--shadow-card);
+}
+[data-proposal="A"] .search-panel,
+[data-proposal="C"] .search-panel {
+  position: sticky; top: 64px;
+}
+[data-viewport="mobile"] .search-panel {
+  position: sticky; top: 53px; z-index: 15;
+  padding: 10px 12px;
+}
+
+.search-row { display: flex; gap: 8px; }
+.search-input {
+  flex: 1; min-width: 0; height: 40px; padding: 0 12px;
+  font-size: 15px; font-family: var(--font-ja);
+  border: 1px solid var(--border-strong); border-radius: var(--radius-md);
+  background: var(--bg-surface); color: var(--text-primary);
+}
+.search-input:focus {
+  outline: none; border-color: var(--brand);
+  box-shadow: 0 0 0 3px var(--brand-soft);
+}
+.search-btn {
+  height: 40px; padding: 0 16px; border: none; border-radius: var(--radius-md);
+  background: var(--brand); color: #fff; font-size: 14px; font-weight: 500;
+  cursor: pointer; flex-shrink: 0;
+  transition: background var(--dur) var(--ease);
+}
+.search-btn:hover { background: var(--brand-hover); }
+
+/* 匹配模式分段控件（完全 / 前方 / 后方 / 例句 Mock） */
+.modes {
+  display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px;
+  margin-top: 10px;
+}
+.mode-btn {
+  height: 32px; border-radius: var(--radius-sm);
+  border: 1px solid var(--border); background: var(--bg-subtle);
+  color: var(--text-secondary); font-size: 12.5px; cursor: pointer;
+  transition: all var(--dur) var(--ease);
+}
+.mode-btn:hover { background: var(--bg-hover); color: var(--text-primary); }
+.mode-btn.on {
+  background: var(--brand-soft); border-color: var(--brand);
+  color: var(--brand); font-weight: 600;
+}
+
+/* 示例快捷词（便于评审体验活用还原、完全匹配、加载态） */
+.quick-try {
+  display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+  margin-top: 10px; font-size: 12px; color: var(--text-muted);
+}
+.quick-chip {
+  border: 1px solid var(--border); background: var(--bg-page);
+  color: var(--text-secondary); border-radius: 999px;
+  padding: 2px 8px; font-size: 11.5px; cursor: pointer;
+}
+.quick-chip:hover { border-color: var(--brand); color: var(--brand); }
+
+/* 状态与明显加载转圈提示 */
+.status-row {
+  display: flex; align-items: center; justify-content: space-between;
+  margin-top: 10px; min-height: 22px; font-size: 12px; color: var(--text-secondary);
+}
+.spinner-wrap {
+  display: inline-flex; align-items: center; gap: 6px; color: var(--brand); font-weight: 500;
+}
+.spinner {
+  width: 14px; height: 14px; border-radius: 50%;
+  border: 2px solid var(--brand-soft); border-top-color: var(--brand);
+  animation: spin 0.7s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* 候选列表（严格 10 条上限，仅显示 键名 [方式]） */
+.cand-list {
+  list-style: none; margin: 8px 0 0; padding: 0;
+  border-top: 1px solid var(--border);
+  max-height: 440px; overflow-y: auto;
+}
+.cand-item {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 9px 8px; border-bottom: 1px solid var(--border);
+  cursor: pointer; border-radius: var(--radius-sm);
+  transition: background var(--dur) var(--ease);
+}
+.cand-item:hover { background: var(--bg-hover); }
+.cand-item.active { background: var(--bg-selected); }
+.cand-key {
+  font-family: var(--font-ja); font-size: 14.5px; font-weight: 500;
+  color: var(--text-primary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.cand-badge {
+  flex-shrink: 0; font-size: 11.5px; padding: 1px 6px;
+  border-radius: var(--radius-sm); border: 1px solid var(--border-strong);
+  color: var(--text-secondary); background: var(--bg-subtle);
+}
+.cand-badge.inflect {
+  color: var(--accent-inflect); background: var(--accent-inflect-bg);
+  border-color: transparent;
+}
+.cand-badge.mock {
+  color: var(--accent-mock); background: var(--accent-mock-bg);
+  border-color: transparent;
+}
+
+/* 方案 B 与移动端：候选转为横向紧凑胶囊条，避免占满一屏 */
+[data-proposal="B"] .cand-list,
+[data-viewport="mobile"] .cand-list {
+  display: flex; flex-wrap: nowrap; overflow-x: auto; gap: 6px;
+  padding: 8px 0 2px; border-top: 1px solid var(--border);
+  max-height: none; scrollbar-width: none;
+}
+[data-proposal="B"] .cand-list::-webkit-scrollbar,
+[data-viewport="mobile"] .cand-list::-webkit-scrollbar { display: none; }
+[data-proposal="B"] .cand-item,
+[data-viewport="mobile"] .cand-item {
+  flex: none; padding: 5px 10px;
+  border: 1px solid var(--border); border-radius: 999px;
+  background: var(--bg-page);
+}
+[data-proposal="B"] .cand-item.active,
+[data-viewport="mobile"] .cand-item.active {
+  border-color: var(--brand); background: var(--bg-selected);
+}
+
+/* 方案 C 特有：顶部多词典筛选条 */
+.workspace-bar {
+  display: none;
+  align-items: center; gap: 8px; flex-wrap: wrap;
+  margin-bottom: 14px; padding: 8px 12px;
+  background: var(--bg-surface); border: 1px solid var(--border);
+  border-radius: var(--radius-md); font-size: 12.5px;
+}
+[data-proposal="C"] .workspace-bar { display: flex; }
+.dict-pill {
+  padding: 3px 10px; border-radius: 999px; border: 1px solid var(--border-strong);
+  background: var(--bg-subtle); color: var(--text-secondary); cursor: pointer;
+}
+.dict-pill.on { background: var(--brand-soft); border-color: var(--brand); color: var(--brand); font-weight: 600; }
+
+/* ==========================================================================
+   右侧 / 下方正文卡片区
+   ========================================================================== */
+.results-col { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.entry-card {
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-card);
+  overflow: hidden;
+}
+[data-proposal="A"] .entry-card {
+  border-top: 3px solid var(--brand);
+}
+.entry-hd {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  padding: 12px 16px;
+  background: var(--bg-subtle);
+  border-bottom: 1px solid var(--border);
+}
+.entry-headword {
+  font-family: var(--headword-font); font-size: 20px; font-weight: 600;
+  color: var(--text-primary);
+}
+.entry-meta {
+  display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--text-secondary);
+}
+.entry-close {
+  border: none; background: transparent; color: var(--text-muted);
+  font-size: 16px; cursor: pointer; padding: 2px 6px; border-radius: 4px;
+}
+.entry-close:hover { background: var(--bg-hover); color: var(--text-primary); }
+.entry-body {
+  padding: 16px;
+  font-size: 14.5px; line-height: 1.75;
+}
+.inflect-banner {
+  margin-bottom: 12px; padding: 6px 10px; border-radius: var(--radius-sm);
+  background: var(--accent-inflect-bg); color: var(--accent-inflect);
+  font-size: 12.5px; display: inline-flex; align-items: center; gap: 6px;
+}
+.pos-tag {
+  display: inline-block; font-size: 11.5px; padding: 1px 7px; border-radius: 4px;
+  background: var(--bg-subtle); border: 1px solid var(--border-strong);
+  color: var(--text-secondary); margin-right: 6px;
+}
+.sense-list { margin: 8px 0 0; padding-left: 20px; }
+.sense-list li { margin-bottom: 6px; }
+.example-box {
+  margin-top: 10px; padding: 10px 12px; border-radius: var(--radius-md);
+  background: var(--bg-page); border-left: 3px solid var(--border-strong);
+  font-size: 13.5px;
+}
+.example-jp { font-family: var(--font-ja); color: var(--text-primary); }
+.example-zh { color: var(--text-secondary); font-size: 13px; margin-top: 2px; }
+.mock-banner {
+  padding: 10px 12px; border-radius: var(--radius-md);
+  background: var(--accent-mock-bg); color: var(--accent-mock);
+  font-size: 12.5px; margin-bottom: 12px;
+}
+</style>
+</head>
+<body>
+
+<!-- 顶部原型切换控制台 -->
+<div class="proto-bar">
+  <div class="proto-group">
+    <span class="proto-title">jisho.rainybread.top 界面方案预览</span>
+    <button class="proto-btn on" data-set-proposal="A">方案 A：和纸编排（推荐）</button>
+    <button class="proto-btn" data-set-proposal="B">方案 B：单栏聚焦（移动优先）</button>
+    <button class="proto-btn" data-set-proposal="C">方案 C：双栏工作台（多词典）</button>
+  </div>
+  <div class="proto-group">
+    <button class="proto-btn on" data-set-viewport="desktop">桌面端视图</button>
+    <button class="proto-btn" data-set-viewport="mobile">手机端视图 (390px)</button>
+    <button class="proto-btn" id="themeToggle">切换暗色模式</button>
+  </div>
+</div>
+<div class="proto-desc" id="protoDesc">
+  <span><strong>方案 A（和纸编排 · 传承 Touitsu 12.18）</strong>：和纸暖白 + 明朝词头 + 绀青主色。桌面端左候选（上限 10 条，仅 <code>键名 [方式]</code>）+ 右正文；移动端自动折叠为横向候选胶囊条，单次点击即出结果。</span>
+  <span>已包含：活用还原演示 / 明显加载转圈 / 去掉 ja-zh / 例句模式 Mock</span>
+</div>
+
+<!-- 预览舞台 -->
+<div class="stage">
+  <div class="app-shell" id="appShell">
+    <header class="app-hdr">
+      <div class="brand">
+        <span class="brand-name">辞書</span>
+        <span class="brand-sub" id="activeDictTitle">Jitendex 日汉词典</span>
+      </div>
+      <div class="hdr-right">
+        <select class="dict-select" id="dictSelect" aria-label="选择词典">
+          <option value="jitendex">Jitendex 日汉词典</option>
+          <option value="multi-mock">全部开放词典（多词典预备）</option>
+        </select>
+        <a class="hdr-link" href="javascript:void(0)" onclick="alert('部署后指向 NOTICE.md')">署名</a>
+      </div>
+    </header>
+
+    <main class="app-main">
+      <!-- 方案 C 专属多词典筛选条 -->
+      <div class="workspace-bar">
+        <span style="color:var(--text-muted)">词典范围：</span>
+        <button class="dict-pill on" type="button">Jitendex 日汉</button>
+        <button class="dict-pill" type="button">开放例句库 (Mock)</button>
+        <button class="dict-pill" type="button">+ 预备更多词典</button>
+      </div>
+
+      <div class="layout-grid">
+        <!-- 搜索与候选区 -->
+        <section class="search-panel">
+          <div class="search-row">
+            <input id="q" class="search-input" type="search" value="食べなかった" placeholder="输入日语词或活用形…" autocomplete="off" />
+            <button id="go" class="search-btn" type="button">查询</button>
+          </div>
+          <div class="modes" role="group" aria-label="匹配模式">
+            <button class="mode-btn on" data-mode="exact" type="button">完全</button>
+            <button class="mode-btn" data-mode="prefix" type="button">前方</button>
+            <button class="mode-btn" data-mode="suffix" type="button">后方</button>
+            <button class="mode-btn" data-mode="example" type="button">例句</button>
+          </div>
+          <div class="quick-try">
+            <span>试查：</span>
+            <button class="quick-chip" data-try="食べなかった">食べなかった (活用)</button>
+            <button class="quick-chip" data-try="行っています">行っています (活用)</button>
+            <button class="quick-chip" data-try="食べる">食べる</button>
+            <button class="quick-chip" data-try="見る">見る</button>
+          </div>
+          <div class="status-row" id="statusRow"></div>
+          <ul class="cand-list" id="candList"></ul>
+        </section>
+
+        <!-- 正文展示区 -->
+        <section class="results-col" id="resultsCol"></section>
+      </div>
+    </main>
+  </div>
+</div>
+
+<script>
+// ─── 1. 简化版纯前端日语活用还原（复用 Touitsu japanese.py 思路）───
+const DEINFLECT_RULES = [
+  { suf: 'っています', rep: 'く', reason: '五段ている敬体' },
+  { suf: 'なかった', rep: 'る', reason: '一段否定过去' },
+  { suf: 'ない', rep: 'る', reason: '一段否定' },
+  { suf: 'ました', rep: 'る', reason: '一段敬体过去' },
+  { suf: 'ます', rep: 'る', reason: '一段敬体' },
+  { suf: 'て', rep: 'る', reason: '一段て形' },
+];
+const IRREGULAR = {
+  '行っています': [{ base: '行く', reason: '行く促音ています' }],
+  '行った': [{ base: '行く', reason: '行く促音过去' }],
+  'よかった': [{ base: 'いい', reason: 'いい过去' }],
+};
+
+function deinflect(word) {
+  const out = [];
+  if (IRREGULAR[word]) out.push(...IRREGULAR[word]);
+  for (const r of DEINFLECT_RULES) {
+    if (word.endsWith(r.suf) && word.length > r.suf.length) {
+      out.push({ base: word.slice(0, -r.suf.length) + r.rep, reason: r.reason });
+    }
+  }
+  return out;
+}
+
+// ─── 2. 内置演示词条（不修改任何真实分片数据）───
+const MOCK_ENTRIES = {
+  '食べる': {
+    key: '食べる', reading: 'たべる', dict: 'Jitendex 日汉词典',
+    pos: ['一段动词', '他动词'],
+    senses: ['吃；食用。', '生活；谋生；维持生计。'],
+    examples: [
+      { jp: '朝ごはんを食べなかった。', zh: '没吃早饭。' },
+      { jp: 'おいしいラーメンを食べる。', zh: '吃美味的拉面。' }
+    ]
+  },
+  '食べ物': {
+    key: '食べ物', reading: 'たべもの', dict: 'Jitendex 日汉词典',
+    pos: ['名词'],
+    senses: ['食物；食品。'],
+    examples: [{ jp: '好きな食べ物は何ですか。', zh: '你喜欢的食物是什么？' }]
+  },
+  '食べ放題': {
+    key: '食べ放題', reading: 'たべほうだい', dict: 'Jitendex 日汉词典',
+    pos: ['名词'],
+    senses: ['自助餐；随便吃，放开吃。'],
+    examples: []
+  },
+  '行く': {
+    key: '行く', reading: 'いく・ゆく', dict: 'Jitendex 日汉词典',
+    pos: ['五段动词', '自动词'],
+    senses: ['去；前往；到……去。', '进行；进展（如うまく行く）。'],
+    examples: [{ jp: '毎日図書館へ行っています。', zh: '每天都去图书馆。' }]
+  },
+  '見る': {
+    key: '見る', reading: 'みる', dict: 'Jitendex 日汉词典',
+    pos: ['一段动词', '他动词'],
+    senses: ['看；观察；浏览。', '尝试；试着做（～てみる）。'],
+    examples: [{ jp: '映画を見るのが好きです。', zh: '喜欢看电影。' }]
+  },
+  '見見る': {
+    key: '見見る', reading: 'みるみる', dict: 'Jitendex 日汉词典',
+    pos: ['副词'],
+    senses: ['眼看着；转眼间。'],
+    examples: []
+  }
+};
+
+const MODE_LABEL = { exact: '完全', prefix: '前方', suffix: '后方', inflect: '活用', example: '例句' };
+let currentMode = 'exact';
+let currentCands = [];
+let activeIdx = 0;
+
+const elQ = document.getElementById('q');
+const elStatus = document.getElementById('statusRow');
+const elCands = document.getElementById('candList');
+const elResults = document.getElementById('resultsCol');
+const elShell = document.getElementById('appShell');
+
+function renderLoading() {
+  elStatus.innerHTML = `<span class="spinner-wrap"><span class="spinner"></span>正在检索词典分片…</span>`;
+}
+
+function runSearch(word) {
+  const q = (word ?? elQ.value).trim();
+  if (!q) return;
+  renderLoading();
+
+  // 模拟真实网络分片加载延迟（220ms），展示明显的转圈提示
+  setTimeout(() => {
+    // 1. 例句 Mode (Mock)
+    if (currentMode === 'example') {
+      elStatus.textContent = `例句模式（Mock 预览）· 共 2 条示例`;
+      elCands.innerHTML = `
+        <li class="cand-item active"><span class="cand-key">朝ごはんを食べなかった。</span><span class="cand-badge mock">例句</span></li>
+        <li class="cand-item"><span class="cand-key">毎日図書館へ行っています。</span><span class="cand-badge mock">例句</span></li>
+      `;
+      elResults.innerHTML = `
+        <article class="entry-card">
+          <div class="entry-hd">
+            <span class="entry-headword">例句检索（Mock 预览）</span>
+            <span class="entry-meta">待接入例句静态分片</span>
+          </div>
+          <div class="entry-body">
+            <div class="mock-banner">本轮仅展示「例句 mode」交互占位，不改动底层词典数据。后续接入例句分片后可按关键词高亮检索整句。</div>
+            <div class="example-box">
+              <div class="example-jp">朝ごはんを<strong>食べなかった</strong>。</div>
+              <div class="example-zh">没吃早饭。</div>
+            </div>
+            <div class="example-box">
+              <div class="example-jp">毎日図書館へ<strong>行っています</strong>。</div>
+              <div class="example-zh">每天都去图书馆。</div>
+            </div>
+          </div>
+        </article>`;
+      elShell.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
+
+    // 2. 查词逻辑（完全 / 前方 / 后方 + 活用还原），严格限制上限 10 条
+    const hits = [];
+    const seen = new Set();
+    const pushHit = (key, kind, reason) => {
+      if (seen.has(key) || hits.length >= 10) return;
+      seen.add(key);
+      hits.push({ key, kind, reason });
+    };
+
+    if (MOCK_ENTRIES[q]) pushHit(q, 'exact');
+    for (const d of deinflect(q)) {
+      if (MOCK_ENTRIES[d.base]) pushHit(d.base, 'inflect', `${q} → ${d.base}（${d.reason}）`);
+    }
+    if (currentMode === 'prefix' || (currentMode === 'exact' && hits.length === 0)) {
+      for (const k of Object.keys(MOCK_ENTRIES)) {
+        if (k.startsWith(q)) pushHit(k, 'prefix');
+      }
+    }
+    if (currentMode === 'suffix') {
+      for (const k of Object.keys(MOCK_ENTRIES)) {
+        if (k.endsWith(q)) pushHit(k, 'suffix');
+      }
+    }
+
+    currentCands = hits;
+    activeIdx = 0;
+    elStatus.textContent = hits.length
+      ? `找到 ${hits.length} 条结果（上限 10 条）`
+      : `未找到「${q}」的匹配词条`;
+
+    renderCandidates();
+    if (hits.length > 0) {
+      renderEntry(hits[0]);
+      // 关键交互修复：每次搜索自动跳回顶部并立即展示最上结果，无需二次点击
+      elShell.scrollTo({ top: 0, behavior: 'smooth' });
+    } else {
+      elResults.innerHTML = `<article class="entry-card"><div class="entry-body" style="color:var(--text-secondary)">暂无匹配词条，请尝试切换「前方」模式或输入原型词。</div></article>`;
+    }
+  }, 220);
+}
+
+function renderCandidates() {
+  // 严格按 PDF 要求：候选只显示 键名 [方式]，不暴露 norm 键或内部索引 id
+  elCands.innerHTML = currentCands.map((it, idx) => `
+    <li class="cand-item ${idx === activeIdx ? 'active' : ''}" data-idx="${idx}">
+      <span class="cand-key">${it.key}</span>
+      <span class="cand-badge ${it.kind === 'inflect' ? 'inflect' : ''}">${MODE_LABEL[it.kind] || it.kind}</span>
+    </li>
+  `).join('');
+
+  elCands.querySelectorAll('.cand-item').forEach(li => {
+    li.addEventListener('click', () => {
+      activeIdx = Number(li.dataset.idx);
+      renderCandidates();
+      renderEntry(currentCands[activeIdx]);
+    });
+  });
+}
+
+function renderEntry(hit) {
+  const e = MOCK_ENTRIES[hit.key];
+  if (!e) return;
+  const inflectHtml = hit.reason
+    ? `<div class="inflect-banner">活用还原：${hit.reason}</div>`
+    : '';
+  const posHtml = e.pos.map(p => `<span class="pos-tag">${p}</span>`).join('');
+  const sensesHtml = e.senses.map(s => `<li>${s}</li>`).join('');
+  const exHtml = e.examples.map(ex => `
+    <div class="example-box">
+      <div class="example-jp">${ex.jp}</div>
+      <div class="example-zh">${ex.zh}</div>
+    </div>`).join('');
+
+  elResults.innerHTML = `
+    <article class="entry-card">
+      <div class="entry-hd">
+        <div>
+          <span class="entry-headword">${e.key}</span>
+          <span style="margin-left:8px;font-size:13.5px;color:var(--text-secondary)">${e.reading}</span>
+        </div>
+        <div class="entry-meta">
+          <span>${e.dict}</span>
+        </div>
+      </div>
+      <div class="entry-body">
+        ${inflectHtml}
+        <div>${posHtml}</div>
+        <ol class="sense-list">${sensesHtml}</ol>
+        ${exHtml}
+      </div>
+    </article>`;
+}
+
+// ─── 3. 交互绑定 ───
+document.getElementById('go').addEventListener('click', () => runSearch());
+elQ.addEventListener('keydown', e => { if (e.key === 'Enter') runSearch(); });
+
+document.querySelectorAll('.mode-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.mode-btn').forEach(b => b.classList.remove('on'));
+    btn.classList.add('on');
+    currentMode = btn.dataset.mode;
+    runSearch();
+  });
+});
+
+document.querySelectorAll('.quick-chip').forEach(chip => {
+  chip.addEventListener('click', () => {
+    elQ.value = chip.dataset.try;
+    if (currentMode === 'example') {
+      currentMode = 'exact';
+      document.querySelectorAll('.mode-btn').forEach(b => b.classList.toggle('on', b.dataset.mode === 'exact'));
+    }
+    runSearch();
+  });
+});
+
+document.getElementById('dictSelect').addEventListener('change', e => {
+  document.getElementById('activeDictTitle').textContent = e.target.options[e.target.selectedIndex].text;
+});
+
+// ─── 4. 原型控制台切换 ───
+const DESCS = {
+  A: '<strong>方案 A（和纸编排 · 传承 Touitsu 12.18）</strong>：和纸暖白 + 明朝词头 + 绀青主色。桌面端左候选（上限 10 条，仅 <code>键名 [方式]</code>）+ 右正文；移动端自动折叠为横向候选胶囊条，单次点击即出结果。',
+  B: '<strong>方案 B（单栏聚焦 · 移动端优先）</strong>：居中阅读流，搜索后直接以顶部最上结果展开为主，其余候选以横向胶囊条紧凑置顶，极适合手机单手高频查词。',
+  C: '<strong>方案 C（双栏工作台 · 多词典效率向）</strong>：冷灰白现代工作台风格，顶部常驻多词典范围过滤条，适合桌面端多词典并置与高频研究。'
+};
+
+document.querySelectorAll('[data-set-proposal]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const p = btn.dataset.setProposal;
+    document.documentElement.dataset.proposal = p;
+    document.querySelectorAll('[data-set-proposal]').forEach(b => b.classList.toggle('on', b === btn));
+    document.getElementById('protoDesc').firstElementChild.innerHTML = DESCS[p];
+  });
+});
+
+document.querySelectorAll('[data-set-viewport]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.documentElement.dataset.viewport = btn.dataset.setViewport;
+    document.querySelectorAll('[data-set-viewport]').forEach(b => b.classList.toggle('on', b === btn));
+  });
+});
+
+document.getElementById('themeToggle').addEventListener('click', () => {
+  const html = document.documentElement;
+  const next = html.dataset.theme === 'dark' ? 'light' : 'dark';
+  html.dataset.theme = next;
+  document.getElementById('themeToggle').textContent = next === 'dark' ? '切换亮色模式' : '切换暗色模式';
+});
+
+// 首次加载即展示活用还原效果
+runSearch('食べなかった');
+</script>
+</body>
+</html>
